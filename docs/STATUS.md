@@ -9,9 +9,10 @@ Last updated: 2026-12-24
 - Partner's pull request 1 approved and merged; 2 to 4 reviewed
 - `main` protected: the partner's pull requests need Likhit's approval
 - Docker installed on Likhit's PC; a test container ran
+- Stage 1 choices recorded and data models merged (pull requests 8 and 9)
 
 ## In progress
-**Likhit:** Stage 1: data models written, waiting for both approvals
+**Likhit:** Stage 1: next is Docker Compose and the sample-data generator
 
 **Partner:** install the commit hook; fix pull request 2 (3 and 4 on hold)
 
@@ -19,7 +20,7 @@ Last updated: 2026-12-24
 - Nothing
 
 ## Next
-1. Partner installs the commit hook and `uv`, and agrees the choices in `docs/decisions/`
-2. Stage 1, together: data models and workflow state
+1. Partner installs the commit hook and `uv`, and reads the choices and models
+2. Rest of Stage 1: database, sample data, API, PDF parsing, CI
 
-No application code has been written yet.
+Only the data models exist; there is no runnable application yet.

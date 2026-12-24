@@ -1,6 +1,6 @@
 # How the data models represent facts and coverage
 
-Date: 2026-12-24. Proposed by: Claude Code. Approval: pending from Likhit and partner.
+Date: 2026-12-24. Proposed by: Claude Code. Merged at Likhit's request. The partner has not reviewed it.
 
 ## 1. Extracted facts keep every value found
 Each field in `ClaimFacts` is a list of values, each with its file and page. Empty means missing; two different values mean a conflict. `description` is the exception: free text, one value.
