@@ -131,7 +131,7 @@ A warning sign is called a **flag**. It means "look at this", never "this person
 | pypdf | A tool that reads text out of PDF files | Lets tests confirm each fact is on the page we say. **Built** (`tests/test_generator.py`) |
 | CI (GitHub Actions) | A robot that reruns the tests after each upload | Catches breakage early |
 | Streamlit | A kit for making simple web pages in Python | The demo screen (`ui/`) |
-| Claude Code | An AI assistant that writes code with you | Helps build this, following `CLAUDE.md` |
+| Claude Code | An AI assistant that writes code with you | Helps Likhit build this, following `CLAUDE.md` |
 
 ## 10. Why this project is useful to learn
 It joins reading documents, searching them, following connections, letting an AI act within limits, asking a human when unsure and measuring the result. Those ideas apply to loans, hospital paperwork, support desks and more.

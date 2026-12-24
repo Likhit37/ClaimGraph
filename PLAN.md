@@ -26,7 +26,7 @@ The partner works without Claude Code. Stage 0 is Likhit's. Stage 1 is done toge
 **Done when:** the commit on GitHub shows my account, a test with a fake secret is blocked, and Likhit has reviewed, approved and merged one of the partner's pull requests.
 
 ## Stage 1: Foundation and ingestion
-Ask first: package manager, LLM and embedding provider, spend limit for each person.
+Ask first: package manager, LLM and embedding provider, spend limit for each person. (Decided on 2026-12-24: see `docs/decisions/`.)
 - First agree the Pydantic models: `ClaimFacts`, `CoverageResult`, `FraudReport`, `Decision`, `ClaimState`
 - Docker Compose with Postgres (pgvector) and Neo4j
 - Schema and migrations, with the vector size set to match the embedding model
