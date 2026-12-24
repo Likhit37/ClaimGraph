@@ -18,6 +18,6 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 
 ## 2026-12-24 · Likhit · Stage 1: choices and data models
 - **Tool:** Claude Code
-- **AI did:** wrote the decision records, set up `uv`, checked current Gemini model names in Google's documentation; drafting the data models follows
+- **AI did:** wrote the decision records, set up `uv`, checked current Gemini model names in Google's documentation; drafted the data models and their tests
 - **We decided:** `uv`, Gemini free tier, 768-dimension embeddings, SQLAlchemy with Alembic, no paid services
-- **Mistakes and how they were caught:** none so far
+- **Mistakes and how they were caught:** two style points in a test, caught by the commit check
