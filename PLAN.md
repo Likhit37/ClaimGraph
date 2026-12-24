@@ -20,10 +20,10 @@ The partner works without Claude Code. Stage 0 is Likhit's. Stage 1 is done toge
 6. Add `README.md`, `AI_USAGE.md` (if missing), `docs/STATUS.md` (if missing), `docs/journal/`, `docs/decisions/`. Include the existing `CONCEPTS.md`.
 7. Add a pre-commit hook with `gitleaks` and `ruff`.
 8. Commit, show me `git log --format=full`, and ask before `gh repo create`, the first push and inviting my partner.
-9. Protect `main` (pull request plus one approval). If the plan or repo type doesn't allow it, tell me.
+9. Protect `main`: the partner's pull requests need Likhit's approval; Likhit can merge without one. If the plan or repo type doesn't allow it, tell me.
 10. Partner (by hand, see `docs/PARTNER_GUIDE.md`): accept the invite, run `gh auth login`, clone, set their own `user.name` and `user.email`, install the hook.
 
-**Done when:** the commit on GitHub shows my account, a test with a fake secret is blocked, and each person has merged one pull request the other approved.
+**Done when:** the commit on GitHub shows my account, a test with a fake secret is blocked, and Likhit has reviewed, approved and merged one of the partner's pull requests.
 
 ## Stage 1: Foundation and ingestion
 Ask first: package manager, LLM and embedding provider, spend limit for each person.

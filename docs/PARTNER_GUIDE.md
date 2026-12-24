@@ -20,7 +20,7 @@ Use any editor. You can ask any AI chat for help.
 6. Check `git status` and `git diff`. Stage files by name with `git add`.
 7. `git commit -m "feat(scope): summary"`
 8. `git push -u origin yourname/stage-topic`, then `gh pr create`.
-9. Likhit reviews and merges. You review his pull requests the same way.
+9. Likhit reviews and merges your pull requests. Likhit's own pull requests do not need your review.
 
 ## Rules
 - Work in your own folders. Agree changes to shared files first.
