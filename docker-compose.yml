@@ -22,6 +22,8 @@ services:
 
   neo4j:
     image: neo4j:2026.11-community
+    # Neo4j needs longer than Docker's default to shut down cleanly.
+    stop_grace_period: 1m
     environment:
       NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:?set NEO4J_PASSWORD in .env}
     ports:
