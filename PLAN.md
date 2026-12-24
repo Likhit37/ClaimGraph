@@ -3,10 +3,10 @@
 Each stage has a gate. Don't start the next one until it is merged and approved.
 
 ## Ownership
-| Person | Git name (fill in at Stage 0) | Owns |
+| Person | Git name | Owns |
 |---|---|---|
-| Likhit | | `app/graph/`, `app/harness/`, decision rules and explain node, `data/` |
-| Partner | | `app/api/`, `app/retrieval/`, `app/db/`, extraction, validate and coverage nodes, `ui/` |
+| Likhit | Likhit Sagar Gajja | `app/graph/`, `app/harness/`, decision rules and explain node, `data/` |
+| Partner | abhinav667u | `app/api/`, `app/retrieval/`, `app/db/`, extraction, validate and coverage nodes, `ui/` |
 | Both | | `app/schemas/`, `evaluation/`, `tests/`, docs |
 
 The partner works without Claude Code. Stage 0 is Likhit's. Stage 1 is done together. In later stages, each item goes to the owner above.
