@@ -37,6 +37,8 @@ Every step is a LangGraph node. Only `investigate` chooses its own tools.
 
 `payable = max(0, min(claimed, limit) - deductible)`
 
+A `covered` or `excluded` coverage result must cite at least one clause. Without one the step fails, so rule 1 applies.
+
 ## 4. PostgreSQL schema
 
 ```sql

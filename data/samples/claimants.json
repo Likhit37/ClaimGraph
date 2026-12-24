@@ -1,0 +1,32 @@
+[
+  {
+    "id": "CUST-0001",
+    "name": "Ravi Testwala",
+    "phone": "00000-87397",
+    "bank_account": "TEST-ACCT-329258"
+  },
+  {
+    "id": "CUST-0002",
+    "name": "Asha Mockson",
+    "phone": "00000-65302",
+    "bank_account": "TEST-ACCT-343962"
+  },
+  {
+    "id": "CUST-0003",
+    "name": "Leela Example",
+    "phone": "00000-14165",
+    "bank_account": "TEST-ACCT-629903"
+  },
+  {
+    "id": "CUST-0004",
+    "name": "Meena Sample",
+    "phone": "00000-13905",
+    "bank_account": "TEST-ACCT-731262"
+  },
+  {
+    "id": "CUST-0005",
+    "name": "Nisha Demo",
+    "phone": "00000-22280",
+    "bank_account": "TEST-ACCT-127824"
+  }
+]
