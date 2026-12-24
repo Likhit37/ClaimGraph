@@ -5,7 +5,7 @@
 Two people work on this repo, each with their own Claude Code. "Me" means the person in this session.
 
 ## Start of every session
-1. Read `SPEC.md`, `PLAN.md` and the latest entries in `docs/journal/`.
+1. Read `docs/STATUS.md`, `SPEC.md`, `PLAN.md` and the latest entries in `docs/journal/`.
 2. Run `git config user.name` to see who I am. If it matches neither person in `PLAN.md`, ask.
 3. Run `git fetch`, `git status`, `git log --oneline -10 origin/main` and `gh pr list`.
 4. Tell me where we are, what my partner changed and what comes next, then wait.
@@ -36,7 +36,8 @@ Two people work on this repo, each with their own Claude Code. "Me" means the pe
 Update these in the same commit as the change:
 - `docs/journal/YYYY-MM-DD-name.md`: date, what was done, why, what failed, what I approved
 - `docs/decisions/YYYY-MM-DD-title.md`: one per design choice, with the options considered
-- `AI_USAGE.md`: what AI wrote, mistakes it made and how they were caught
+- `docs/STATUS.md`: update only my section and the rows my work changes; keep it under one page
+- `AI_USAGE.md`: add an entry with date, person, task, what AI did, what we changed, and any mistake and how it was caught
 - `README.md`: only features that work today
 - `CONCEPTS.md`: when you add or change a concept or tool, explain what it is, why we use it and where it lives in the code, for a reader with no computer background. Change "planned" to "built" only after it runs.
 

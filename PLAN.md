@@ -17,7 +17,7 @@ Stage 0 is Likhit's. Stage 1 is done together. In later stages, each item goes t
 3. Ask me to run `gh auth login` myself, then check with `gh auth status`. Stop if the account is not mine.
 4. `git init -b main`, then set `user.name` and `user.email` for this repo only.
 5. Before the first commit, add `.gitignore` (`.env`, virtualenv, caches, data volumes, `.claude/settings.local.json`) and `.env.example`.
-6. Add `README.md`, `AI_USAGE.md`, `docs/journal/`, `docs/decisions/`. Include the existing `CONCEPTS.md`.
+6. Add `README.md`, `AI_USAGE.md` (if missing), `docs/STATUS.md` (if missing), `docs/journal/`, `docs/decisions/`. Include the existing `CONCEPTS.md`.
 7. Add a pre-commit hook with `gitleaks` and `ruff`.
 8. Commit, show me `git log --format=full`, and ask before `gh repo create`, the first push and inviting my partner.
 9. Protect `main` (pull request plus one approval). If the plan or repo type doesn't allow it, tell me.
