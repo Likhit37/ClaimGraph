@@ -2,7 +2,7 @@
 
 `SPEC.md` says what to build. `PLAN.md` says in what order. `CONCEPTS.md` explains it to a beginner. These rules say how. Follow them in every session.
 
-Two people work on this repo, each with their own Claude Code. "Me" means the person in this session.
+Two people work on this repo. Likhit uses Claude Code. The partner does not and follows `docs/PARTNER_GUIDE.md`. "Me" means the person in this session.
 
 ## Start of every session
 1. Read `docs/STATUS.md`, `SPEC.md`, `PLAN.md` and the latest entries in `docs/journal/`.
@@ -23,6 +23,8 @@ Two people work on this repo, each with their own Claude Code. "Me" means the pe
 - Never commit to `main`. Branch as `name/stage-topic`.
 - Open a small pull request at least at the end of each work session, after merging `origin/main` and running tests.
 - My partner reviews and merges. Never merge my own pull request.
+- Write each pull request so it can be reviewed without Claude Code: what changed, why, how to run it and what to check.
+- When I ask you to review my partner's pull request, explain it and list problems. I decide whether to approve.
 - On a merge conflict in my partner's code, show me both sides and stop.
 
 ## Git

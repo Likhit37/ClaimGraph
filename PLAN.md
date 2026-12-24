@@ -9,7 +9,7 @@ Each stage has a gate. Don't start the next one until it is merged and approved.
 | Partner | | `app/api/`, `app/retrieval/`, `app/db/`, extraction, validate and coverage nodes, `ui/` |
 | Both | | `app/schemas/`, `evaluation/`, `tests/`, docs |
 
-Stage 0 is Likhit's. Stage 1 is done together. In later stages, each item goes to the owner above.
+The partner works without Claude Code. Stage 0 is Likhit's. Stage 1 is done together. In later stages, each item goes to the owner above.
 
 ## Stage 0: Git and project setup
 1. Check OS, `git`, `gh`, Python 3.11+, Docker and Compose. Report what is missing and ask before installing.
@@ -21,7 +21,7 @@ Stage 0 is Likhit's. Stage 1 is done together. In later stages, each item goes t
 7. Add a pre-commit hook with `gitleaks` and `ruff`.
 8. Commit, show me `git log --format=full`, and ask before `gh repo create`, the first push and inviting my partner.
 9. Protect `main` (pull request plus one approval). If the plan or repo type doesn't allow it, tell me.
-10. Partner: accept the invite, run `gh auth login`, clone, set their own `user.name` and `user.email`, install the hook.
+10. Partner (by hand, see `docs/PARTNER_GUIDE.md`): accept the invite, run `gh auth login`, clone, set their own `user.name` and `user.email`, install the hook.
 
 **Done when:** the commit on GitHub shows my account, a test with a fake secret is blocked, and each person has merged one pull request the other approved.
 
