@@ -39,3 +39,9 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** created `.env` with random passwords it never displayed, started the databases, rewrote the partner guide and updated other docs
 - **We decided:** that the guide should assume the reader has seen nothing so far
 - **Mistakes and how they were caught:** stopping the databases had force-killed Neo4j; noticed from the exit code during testing and fixed
+
+## 2026-12-24 · Likhit · Overnight work
+- **Tool:** Claude Code, working alone under Likhit's approval until morning
+- **AI did:** reviewed the partner's pull requests; merged one; added GitHub checks, a secret rule, the PDF library choice and the decision rules; updated the docs
+- **We decided:** Likhit delegated approvals overnight. The choices made are listed in `docs/journal/2026-12-24-likhit-overnight.md` for review
+- **Mistakes and how they were caught:** one string the linter refused, caught by the commit check
