@@ -1,0 +1,52 @@
+[
+  {
+    "id": "POL-0001",
+    "holder_id": "CUST-0001",
+    "vehicle_reg": "XX00 AB 4257",
+    "start_date": "2026-01-01",
+    "end_date": "2026-12-31",
+    "coverage_limit": 500000,
+    "deductible": 5000,
+    "document": "POL-0001_policy.pdf"
+  },
+  {
+    "id": "POL-0002",
+    "holder_id": "CUST-0002",
+    "vehicle_reg": "XX00 AB 9928",
+    "start_date": "2026-01-01",
+    "end_date": "2026-12-31",
+    "coverage_limit": 500000,
+    "deductible": 5000,
+    "document": "POL-0002_policy.pdf"
+  },
+  {
+    "id": "POL-0003",
+    "holder_id": "CUST-0003",
+    "vehicle_reg": "XX00 AB 7873",
+    "start_date": "2025-01-01",
+    "end_date": "2025-12-31",
+    "coverage_limit": 500000,
+    "deductible": 5000,
+    "document": "POL-0003_policy.pdf"
+  },
+  {
+    "id": "POL-0004",
+    "holder_id": "CUST-0004",
+    "vehicle_reg": "XX00 AB 4611",
+    "start_date": "2026-01-01",
+    "end_date": "2026-12-31",
+    "coverage_limit": 500000,
+    "deductible": 5000,
+    "document": "POL-0004_policy.pdf"
+  },
+  {
+    "id": "POL-0005",
+    "holder_id": "CUST-0005",
+    "vehicle_reg": "XX00 AB 8359",
+    "start_date": "2026-01-01",
+    "end_date": "2026-12-31",
+    "coverage_limit": 500000,
+    "deductible": 5000,
+    "document": "POL-0005_policy.pdf"
+  }
+]

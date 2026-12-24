@@ -2,7 +2,7 @@
 
 You need no computer knowledge to read this. It explains what the project does, what each part is, why it is there and where it is used.
 
-**Status: planned,** except the data models, the local databases, the commit check and branch protection. This describes the design.
+**Status: planned,** except the data models, the local databases, the sample data, the commit check and branch protection. This describes the design.
 
 ## 1. The problem
 You pay an insurance company every year. If your car is damaged, you send a **claim**: a request for money. Someone at the company then asks:
@@ -95,7 +95,7 @@ A warning sign is called a **flag**. It means "look at this", never "this person
 ## 8. Checking that it works
 **Test:** code that checks other code (`tests/`).
 
-**Synthetic data:** invented people and claims, so nobody's real details are used (`data/`).
+**Synthetic data:** invented people and claims, so nobody's real details are used. **Built** (`data/generator.py`).
 
 **Evaluation harness:** an exam of 50 made-up claims with known answers (`evaluation/`). We run it after changes to see whether the system got better or worse. It is different from the agent harness, which controls the agent while it works.
 
@@ -127,6 +127,8 @@ A warning sign is called a **flag**. It means "look at this", never "this person
 | uv | A shopping list for the code's building blocks, with exact versions | Gives us both the same libraries. **Built** (`pyproject.toml`, `uv.lock`) |
 | Gemini | Google's AI model service, used on its free tier | Reads documents and makes embeddings. Planned |
 | Alembic | A change log for the database's shape | Applies each change in order, on every computer. Planned |
+| reportlab | A tool that writes PDF files from code | Makes the sample policies and claim forms. **Built** (`data/generator.py`) |
+| pypdf | A tool that reads text out of PDF files | Lets tests confirm each fact is on the page we say. **Built** (`tests/test_generator.py`) |
 | CI (GitHub Actions) | A robot that reruns the tests after each upload | Catches breakage early |
 | Streamlit | A kit for making simple web pages in Python | The demo screen (`ui/`) |
 | Claude Code | An AI assistant that writes code with you | Helps build this, following `CLAUDE.md` |

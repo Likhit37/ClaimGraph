@@ -1,0 +1,66 @@
+[
+  {
+    "id": "CLM-1001",
+    "policy_id": "POL-0001",
+    "claimant_id": "CUST-0001",
+    "garage_id": "GAR-01",
+    "incident_date": "2026-07-29",
+    "claimed_amount": 55000,
+    "description": "Another vehicle hit the rear of my car while it was stopped at a red light.",
+    "documents": [
+      "CLM-1001_claim_form.pdf",
+      "CLM-1001_estimate.pdf"
+    ]
+  },
+  {
+    "id": "CLM-1002",
+    "policy_id": "POL-0002",
+    "claimant_id": "CUST-0002",
+    "garage_id": "GAR-02",
+    "incident_date": "2026-09-24",
+    "claimed_amount": 20000,
+    "description": "I hit a wall. The police report says I was under the influence of alcohol.",
+    "documents": [
+      "CLM-1002_claim_form.pdf",
+      "CLM-1002_estimate.pdf"
+    ]
+  },
+  {
+    "id": "CLM-1003",
+    "policy_id": "POL-0003",
+    "claimant_id": "CUST-0003",
+    "garage_id": "GAR-03",
+    "incident_date": "2026-09-11",
+    "claimed_amount": 40000,
+    "description": "A falling branch broke the windscreen and dented the roof.",
+    "documents": [
+      "CLM-1003_claim_form.pdf",
+      "CLM-1003_estimate.pdf"
+    ]
+  },
+  {
+    "id": "CLM-1004",
+    "policy_id": "POL-0004",
+    "claimant_id": "CUST-0004",
+    "garage_id": "GAR-04",
+    "incident_date": "2026-08-26",
+    "claimed_amount": null,
+    "description": "Flood water entered the engine while the car was parked.",
+    "documents": [
+      "CLM-1004_claim_form.pdf"
+    ]
+  },
+  {
+    "id": "CLM-1005",
+    "policy_id": "POL-0005",
+    "claimant_id": "CUST-0005",
+    "garage_id": "GAR-05",
+    "incident_date": "2026-05-27",
+    "claimed_amount": 55000,
+    "description": "A motorcycle scraped both left doors in a parking area.",
+    "documents": [
+      "CLM-1005_claim_form.pdf",
+      "CLM-1005_estimate.pdf"
+    ]
+  }
+]

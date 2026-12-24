@@ -11,9 +11,10 @@ Last updated: 2026-12-24
 - Docker installed on Likhit's PC; a test container ran
 - Stage 1 choices recorded and data models merged (pull requests 8 and 9)
 - Postgres (pgvector) and Neo4j run with Docker Compose
+- Sample data: 5 claims with PDFs and correct answers in `data/samples/`
 
 ## In progress
-**Likhit:** Stage 1: sample-data generator
+**Likhit:** Stage 1: my parts done (databases, sample data)
 
 **Partner:** install the commit hook; fix pull request 2 (3 and 4 on hold)
 
@@ -22,6 +23,6 @@ Last updated: 2026-12-24
 
 ## Next
 1. Partner installs the commit hook and `uv`, and reads the choices and models
-2. Rest of Stage 1: database, sample data, API, PDF parsing, CI
+2. Rest of Stage 1: tables and migration, API, PDF parsing, CI
 
-Only the data models exist; there is no runnable application yet.
+There is no runnable application yet.

@@ -1,0 +1,729 @@
+[
+  {
+    "claim_id": "CLM-1001",
+    "scenario": "covered",
+    "recommendation": "approve",
+    "payable": 50000,
+    "coverage": {
+      "status": "covered",
+      "citations": [
+        {
+          "file": "POL-0001_policy.pdf",
+          "page": 2
+        }
+      ]
+    },
+    "facts": {
+      "policy_id": [
+        {
+          "value": "POL-0001",
+          "source": {
+            "file": "POL-0001_policy.pdf",
+            "page": 1
+          }
+        },
+        {
+          "value": "POL-0001",
+          "source": {
+            "file": "CLM-1001_claim_form.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "claimant_name": [
+        {
+          "value": "Ravi Testwala",
+          "source": {
+            "file": "POL-0001_policy.pdf",
+            "page": 1
+          }
+        },
+        {
+          "value": "Ravi Testwala",
+          "source": {
+            "file": "CLM-1001_claim_form.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "vehicle_reg": [
+        {
+          "value": "XX00 AB 4257",
+          "source": {
+            "file": "POL-0001_policy.pdf",
+            "page": 1
+          }
+        },
+        {
+          "value": "XX00 AB 4257",
+          "source": {
+            "file": "CLM-1001_claim_form.pdf",
+            "page": 1
+          }
+        },
+        {
+          "value": "XX00 AB 4257",
+          "source": {
+            "file": "CLM-1001_estimate.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "garage_id": [
+        {
+          "value": "GAR-01",
+          "source": {
+            "file": "CLM-1001_claim_form.pdf",
+            "page": 1
+          }
+        },
+        {
+          "value": "GAR-01",
+          "source": {
+            "file": "CLM-1001_estimate.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "incident_date": [
+        {
+          "value": "2026-07-29",
+          "source": {
+            "file": "CLM-1001_claim_form.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "claimed_amount": [
+        {
+          "value": 55000.0,
+          "source": {
+            "file": "CLM-1001_claim_form.pdf",
+            "page": 1
+          }
+        },
+        {
+          "value": 55000.0,
+          "source": {
+            "file": "CLM-1001_estimate.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "policy_start_date": [
+        {
+          "value": "2026-01-01",
+          "source": {
+            "file": "POL-0001_policy.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "policy_end_date": [
+        {
+          "value": "2026-12-31",
+          "source": {
+            "file": "POL-0001_policy.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "coverage_limit": [
+        {
+          "value": 500000.0,
+          "source": {
+            "file": "POL-0001_policy.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "deductible": [
+        {
+          "value": 5000.0,
+          "source": {
+            "file": "POL-0001_policy.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "description": {
+        "value": "Another vehicle hit the rear of my car while it was stopped at a red light.",
+        "source": {
+          "file": "CLM-1001_claim_form.pdf",
+          "page": 1
+        }
+      }
+    }
+  },
+  {
+    "claim_id": "CLM-1002",
+    "scenario": "excluded",
+    "recommendation": "reject",
+    "payable": null,
+    "coverage": {
+      "status": "excluded",
+      "citations": [
+        {
+          "file": "POL-0002_policy.pdf",
+          "page": 3
+        }
+      ]
+    },
+    "facts": {
+      "policy_id": [
+        {
+          "value": "POL-0002",
+          "source": {
+            "file": "POL-0002_policy.pdf",
+            "page": 1
+          }
+        },
+        {
+          "value": "POL-0002",
+          "source": {
+            "file": "CLM-1002_claim_form.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "claimant_name": [
+        {
+          "value": "Asha Mockson",
+          "source": {
+            "file": "POL-0002_policy.pdf",
+            "page": 1
+          }
+        },
+        {
+          "value": "Asha Mockson",
+          "source": {
+            "file": "CLM-1002_claim_form.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "vehicle_reg": [
+        {
+          "value": "XX00 AB 9928",
+          "source": {
+            "file": "POL-0002_policy.pdf",
+            "page": 1
+          }
+        },
+        {
+          "value": "XX00 AB 9928",
+          "source": {
+            "file": "CLM-1002_claim_form.pdf",
+            "page": 1
+          }
+        },
+        {
+          "value": "XX00 AB 9928",
+          "source": {
+            "file": "CLM-1002_estimate.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "garage_id": [
+        {
+          "value": "GAR-02",
+          "source": {
+            "file": "CLM-1002_claim_form.pdf",
+            "page": 1
+          }
+        },
+        {
+          "value": "GAR-02",
+          "source": {
+            "file": "CLM-1002_estimate.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "incident_date": [
+        {
+          "value": "2026-09-24",
+          "source": {
+            "file": "CLM-1002_claim_form.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "claimed_amount": [
+        {
+          "value": 20000.0,
+          "source": {
+            "file": "CLM-1002_claim_form.pdf",
+            "page": 1
+          }
+        },
+        {
+          "value": 20000.0,
+          "source": {
+            "file": "CLM-1002_estimate.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "policy_start_date": [
+        {
+          "value": "2026-01-01",
+          "source": {
+            "file": "POL-0002_policy.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "policy_end_date": [
+        {
+          "value": "2026-12-31",
+          "source": {
+            "file": "POL-0002_policy.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "coverage_limit": [
+        {
+          "value": 500000.0,
+          "source": {
+            "file": "POL-0002_policy.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "deductible": [
+        {
+          "value": 5000.0,
+          "source": {
+            "file": "POL-0002_policy.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "description": {
+        "value": "I hit a wall. The police report says I was under the influence of alcohol.",
+        "source": {
+          "file": "CLM-1002_claim_form.pdf",
+          "page": 1
+        }
+      }
+    }
+  },
+  {
+    "claim_id": "CLM-1003",
+    "scenario": "expired",
+    "recommendation": "reject",
+    "payable": null,
+    "coverage": null,
+    "facts": {
+      "policy_id": [
+        {
+          "value": "POL-0003",
+          "source": {
+            "file": "POL-0003_policy.pdf",
+            "page": 1
+          }
+        },
+        {
+          "value": "POL-0003",
+          "source": {
+            "file": "CLM-1003_claim_form.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "claimant_name": [
+        {
+          "value": "Leela Example",
+          "source": {
+            "file": "POL-0003_policy.pdf",
+            "page": 1
+          }
+        },
+        {
+          "value": "Leela Example",
+          "source": {
+            "file": "CLM-1003_claim_form.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "vehicle_reg": [
+        {
+          "value": "XX00 AB 7873",
+          "source": {
+            "file": "POL-0003_policy.pdf",
+            "page": 1
+          }
+        },
+        {
+          "value": "XX00 AB 7873",
+          "source": {
+            "file": "CLM-1003_claim_form.pdf",
+            "page": 1
+          }
+        },
+        {
+          "value": "XX00 AB 7873",
+          "source": {
+            "file": "CLM-1003_estimate.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "garage_id": [
+        {
+          "value": "GAR-03",
+          "source": {
+            "file": "CLM-1003_claim_form.pdf",
+            "page": 1
+          }
+        },
+        {
+          "value": "GAR-03",
+          "source": {
+            "file": "CLM-1003_estimate.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "incident_date": [
+        {
+          "value": "2026-09-11",
+          "source": {
+            "file": "CLM-1003_claim_form.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "claimed_amount": [
+        {
+          "value": 40000.0,
+          "source": {
+            "file": "CLM-1003_claim_form.pdf",
+            "page": 1
+          }
+        },
+        {
+          "value": 40000.0,
+          "source": {
+            "file": "CLM-1003_estimate.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "policy_start_date": [
+        {
+          "value": "2025-01-01",
+          "source": {
+            "file": "POL-0003_policy.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "policy_end_date": [
+        {
+          "value": "2025-12-31",
+          "source": {
+            "file": "POL-0003_policy.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "coverage_limit": [
+        {
+          "value": 500000.0,
+          "source": {
+            "file": "POL-0003_policy.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "deductible": [
+        {
+          "value": 5000.0,
+          "source": {
+            "file": "POL-0003_policy.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "description": {
+        "value": "A falling branch broke the windscreen and dented the roof.",
+        "source": {
+          "file": "CLM-1003_claim_form.pdf",
+          "page": 1
+        }
+      }
+    }
+  },
+  {
+    "claim_id": "CLM-1004",
+    "scenario": "missing_amount",
+    "recommendation": "review",
+    "payable": null,
+    "coverage": null,
+    "facts": {
+      "policy_id": [
+        {
+          "value": "POL-0004",
+          "source": {
+            "file": "POL-0004_policy.pdf",
+            "page": 1
+          }
+        },
+        {
+          "value": "POL-0004",
+          "source": {
+            "file": "CLM-1004_claim_form.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "claimant_name": [
+        {
+          "value": "Meena Sample",
+          "source": {
+            "file": "POL-0004_policy.pdf",
+            "page": 1
+          }
+        },
+        {
+          "value": "Meena Sample",
+          "source": {
+            "file": "CLM-1004_claim_form.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "vehicle_reg": [
+        {
+          "value": "XX00 AB 4611",
+          "source": {
+            "file": "POL-0004_policy.pdf",
+            "page": 1
+          }
+        },
+        {
+          "value": "XX00 AB 4611",
+          "source": {
+            "file": "CLM-1004_claim_form.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "garage_id": [
+        {
+          "value": "GAR-04",
+          "source": {
+            "file": "CLM-1004_claim_form.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "incident_date": [
+        {
+          "value": "2026-08-26",
+          "source": {
+            "file": "CLM-1004_claim_form.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "claimed_amount": [],
+      "policy_start_date": [
+        {
+          "value": "2026-01-01",
+          "source": {
+            "file": "POL-0004_policy.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "policy_end_date": [
+        {
+          "value": "2026-12-31",
+          "source": {
+            "file": "POL-0004_policy.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "coverage_limit": [
+        {
+          "value": 500000.0,
+          "source": {
+            "file": "POL-0004_policy.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "deductible": [
+        {
+          "value": 5000.0,
+          "source": {
+            "file": "POL-0004_policy.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "description": {
+        "value": "Flood water entered the engine while the car was parked.",
+        "source": {
+          "file": "CLM-1004_claim_form.pdf",
+          "page": 1
+        }
+      }
+    }
+  },
+  {
+    "claim_id": "CLM-1005",
+    "scenario": "conflicting_amounts",
+    "recommendation": "review",
+    "payable": null,
+    "coverage": null,
+    "facts": {
+      "policy_id": [
+        {
+          "value": "POL-0005",
+          "source": {
+            "file": "POL-0005_policy.pdf",
+            "page": 1
+          }
+        },
+        {
+          "value": "POL-0005",
+          "source": {
+            "file": "CLM-1005_claim_form.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "claimant_name": [
+        {
+          "value": "Nisha Demo",
+          "source": {
+            "file": "POL-0005_policy.pdf",
+            "page": 1
+          }
+        },
+        {
+          "value": "Nisha Demo",
+          "source": {
+            "file": "CLM-1005_claim_form.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "vehicle_reg": [
+        {
+          "value": "XX00 AB 8359",
+          "source": {
+            "file": "POL-0005_policy.pdf",
+            "page": 1
+          }
+        },
+        {
+          "value": "XX00 AB 8359",
+          "source": {
+            "file": "CLM-1005_claim_form.pdf",
+            "page": 1
+          }
+        },
+        {
+          "value": "XX00 AB 8359",
+          "source": {
+            "file": "CLM-1005_estimate.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "garage_id": [
+        {
+          "value": "GAR-05",
+          "source": {
+            "file": "CLM-1005_claim_form.pdf",
+            "page": 1
+          }
+        },
+        {
+          "value": "GAR-05",
+          "source": {
+            "file": "CLM-1005_estimate.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "incident_date": [
+        {
+          "value": "2026-05-27",
+          "source": {
+            "file": "CLM-1005_claim_form.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "claimed_amount": [
+        {
+          "value": 55000.0,
+          "source": {
+            "file": "CLM-1005_claim_form.pdf",
+            "page": 1
+          }
+        },
+        {
+          "value": 60000.0,
+          "source": {
+            "file": "CLM-1005_estimate.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "policy_start_date": [
+        {
+          "value": "2026-01-01",
+          "source": {
+            "file": "POL-0005_policy.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "policy_end_date": [
+        {
+          "value": "2026-12-31",
+          "source": {
+            "file": "POL-0005_policy.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "coverage_limit": [
+        {
+          "value": 500000.0,
+          "source": {
+            "file": "POL-0005_policy.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "deductible": [
+        {
+          "value": 5000.0,
+          "source": {
+            "file": "POL-0005_policy.pdf",
+            "page": 1
+          }
+        }
+      ],
+      "description": {
+        "value": "A motorcycle scraped both left doors in a parking area.",
+        "source": {
+          "file": "CLM-1005_claim_form.pdf",
+          "page": 1
+        }
+      }
+    }
+  }
+]
