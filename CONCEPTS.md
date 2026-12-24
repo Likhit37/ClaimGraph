@@ -124,6 +124,9 @@ A warning sign is called a **flag**. It means "look at this", never "this person
 | gitleaks | A scanner that spots passwords and keys | Refuses a commit that holds one. **Built** (`.pre-commit-config.yaml`) |
 | ruff | A proofreader for Python code | Points out mistakes before they are saved. Set up in `.pre-commit-config.yaml`, not yet run: there is no Python code |
 | Branch protection | A lock on the main copy of the code | The partner's changes need approval before they go in. **Built** (GitHub repository settings, `main`) |
+| uv | A shopping list for the code's building blocks, with exact versions | Gives us both the same libraries. **Built** (`pyproject.toml`, `uv.lock`) |
+| Gemini | Google's AI model service, used on its free tier | Reads documents and makes embeddings. Planned |
+| Alembic | A change log for the database's shape | Applies each change in order, on every computer. Planned |
 | CI (GitHub Actions) | A robot that reruns the tests after each upload | Catches breakage early |
 | Streamlit | A kit for making simple web pages in Python | The demo screen (`ui/`) |
 | Claude Code | An AI assistant that writes code with you | Helps build this, following `CLAUDE.md` |
