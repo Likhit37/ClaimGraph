@@ -11,7 +11,7 @@ Last updated: 2026-12-24
 - Docker installed on Likhit's PC; a test container ran
 
 ## In progress
-**Likhit:** Stage 1: choices recorded, data models next (needs both approvals)
+**Likhit:** Stage 1: data models written, waiting for both approvals
 
 **Partner:** install the commit hook; fix pull request 2 (3 and 4 on hold)
 

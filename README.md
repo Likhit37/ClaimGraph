@@ -2,7 +2,7 @@
 
 An advisory system for motor insurance claims, using synthetic data only. `SPEC.md` says what it will do, and `CONCEPTS.md` explains it for beginners.
 
-**Status:** setup only. There is no application yet. What works today is a check that runs before each commit.
+**Status:** there is no application yet. What works today is the data models (`app/schemas/`), their tests and a check that runs before each commit.
 
 ## Set up the project
 
@@ -35,12 +35,13 @@ The first run downloads the checkers, so it needs internet and takes a few minut
 After that, every `git commit`:
 
 - runs `gitleaks`, which refuses the commit if it finds a secret
-- runs `ruff` on changed Python files (there are none yet)
+- runs `ruff` on changed Python files
 
 ## Lint and test
 
 ```
+uv run pytest
 pre-commit run --all-files
 ```
 
-This runs `ruff` on all Python files. `gitleaks` only looks at staged changes. There are no tests yet.
+The first runs the tests. The second runs `ruff` on all Python files; `gitleaks` only looks at staged changes.
