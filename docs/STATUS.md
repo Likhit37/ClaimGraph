@@ -23,4 +23,4 @@ Last updated: 2026-12-24
 1. Partner installs the commit hook and `uv`, and reads the choices and models
 2. Rest of Stage 1: database, sample data, API, PDF parsing, CI
 
-No application code has been written yet.
+Only the data models exist; there is no runnable application yet.
