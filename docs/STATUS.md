@@ -12,17 +12,18 @@ Last updated: 2026-12-24
 - Stage 1 choices recorded and data models merged (pull requests 8 and 9)
 - Postgres (pgvector) and Neo4j run with Docker Compose
 - Sample data: 5 claims with PDFs and correct answers in `data/samples/`
+- Partner guide rewritten as a full catch-up
 
 ## In progress
 **Likhit:** Stage 1: my parts done (databases, sample data)
 
-**Partner:** install the commit hook; fix pull request 2 (3 and 4 on hold)
+**Partner:** catch up with `docs/PARTNER_GUIDE.md`, then a libraries pull request and fixes to pull request 2
 
 ## Blocked
 - Nothing
 
 ## Next
-1. Partner installs the commit hook and `uv`, and reads the choices and models
+1. Partner sets up, reads the choices and models, and comments
 2. Rest of Stage 1: tables and migration, API, PDF parsing, CI
 
 There is no runnable application yet.

@@ -33,3 +33,9 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** wrote the generator, its tests and the sample files
 - **We decided:** the five cases and the two PDF libraries, as proposed in the approved plan
 - **Mistakes and how they were caught:** two style errors, caught by the commit check
+
+## 2026-12-24 · Likhit · Local databases and partner guide
+- **Tool:** Claude Code
+- **AI did:** created `.env` with random passwords it never displayed, started the databases, rewrote the partner guide and updated other docs
+- **We decided:** that the guide should assume the reader has seen nothing so far
+- **Mistakes and how they were caught:** stopping the databases had force-killed Neo4j; noticed from the exit code during testing and fixed
