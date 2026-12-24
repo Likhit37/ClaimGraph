@@ -121,7 +121,7 @@ A warning sign is called a **flag**. It means "look at this", never "this person
 | Commit | One saved step with a note | Shows how the project grew |
 | GitHub | A website that stores Git projects | Where others can read ours |
 | Pre-commit hook | A guard who checks before each save | Blocks secrets and messy code. **Built** (`.pre-commit-config.yaml`) |
-| gitleaks | A scanner that spots passwords and keys | Refuses a commit that holds one. **Built** (`.pre-commit-config.yaml`) |
+| gitleaks | A scanner that spots passwords and keys | Refuses a commit that holds one. **Built** (`.pre-commit-config.yaml`, extra rule in `.gitleaks.toml`) |
 | ruff | A proofreader for Python code | Points out mistakes before they are saved. **Built** (`.pre-commit-config.yaml`) |
 | Branch protection | A lock on the main copy of the code | The partner's changes need approval before they go in. **Built** (GitHub repository settings, `main`) |
 | uv | A shopping list for the code's building blocks, with exact versions | Gives us both the same libraries. **Built** (`pyproject.toml`, `uv.lock`) |
