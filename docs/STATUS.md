@@ -11,7 +11,7 @@ Last updated: 2026-12-24
 - Docker installed on Likhit's PC; a test container ran
 
 ## In progress
-**Likhit:** Stage 0 done; ready for Stage 1
+**Likhit:** Stage 1: choices recorded, data models next (needs both approvals)
 
 **Partner:** install the commit hook; fix pull request 2 (3 and 4 on hold)
 
@@ -19,7 +19,7 @@ Last updated: 2026-12-24
 - Nothing
 
 ## Next
-1. Partner installs the commit hook
+1. Partner installs the commit hook and `uv`, and agrees the choices in `docs/decisions/`
 2. Stage 1, together: data models and workflow state
 
 No application code has been written yet.

@@ -4,6 +4,14 @@ An advisory system for motor insurance claims, using synthetic data only. `SPEC.
 
 **Status:** setup only. There is no application yet. What works today is a check that runs before each commit.
 
+## Set up the project
+
+Install [uv](https://docs.astral.sh/uv/), then:
+
+```
+uv sync
+```
+
 ## Set up the commit check (once per clone)
 
 With `uv`:

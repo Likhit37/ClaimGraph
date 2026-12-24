@@ -15,3 +15,9 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** checked Stage 0 against the repo and GitHub; added the commit hook, `.env.example`, ignore entries, Git names, README, journal and decision record; tested the hook with a fake token; later reviewed the partner's pull requests, protected `main` and installed Docker, each after approval
 - **We decided:** to approve the plan as proposed, including using `pre-commit`
 - **Mistakes and how they were caught:** AI first said each person merges their own approved pull request. `CLAUDE.md` says the reviewer merges; AI corrected this when checking again.
+
+## 2026-12-24 · Likhit · Stage 1: choices and data models
+- **Tool:** Claude Code
+- **AI did:** wrote the decision records, set up `uv`, checked current Gemini model names in Google's documentation; drafting the data models follows
+- **We decided:** `uv`, Gemini free tier, 768-dimension embeddings, SQLAlchemy with Alembic, no paid services
+- **Mistakes and how they were caught:** none so far
