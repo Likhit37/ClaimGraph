@@ -1,3 +1,4 @@
+import pytest
 from app.retrieval.search import SearchResult, reciprocal_rank_fusion
 
 # =============================================================================
@@ -37,3 +38,21 @@ def test_rrf_respects_top_k_and_handles_empty_list():
     merged = reciprocal_rank_fusion(vector_hits, [], k=60, top_k=2)
 
     assert [hit.chunk_id for hit in merged] == [10, 20]
+
+from app.retrieval.embeddings import HTTPCompatibleEmbedder
+from app.retrieval.search import SearchResult, reciprocal_rank_fusion
+
+# =============================================================================
+# Embedder Config Tests
+# =============================================================================
+
+
+def test_embedder_requires_explicit_provider_config(monkeypatch):
+    monkeypatch.delenv("EMBEDDING_BASE_URL", raising=False)
+    monkeypatch.delenv("EMBEDDING_MODEL", raising=False)
+
+    with pytest.raises(ValueError, match="EMBEDDING_BASE_URL"):
+        HTTPCompatibleEmbedder()
+
+    with pytest.raises(ValueError, match="EMBEDDING_MODEL"):
+        HTTPCompatibleEmbedder(base_url="http://example.com/v1")
