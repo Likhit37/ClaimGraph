@@ -9,3 +9,9 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **Mistakes and how they were caught:**
   - The first design's graph needed phone and bank details the database did not store. Found on a second review; added a `claimants` table.
   - Setup commands did not check the project folder existed, so Git started a repository in the home folder. Caught from the terminal output before anything was committed.
+
+## 2026-12-24 · Likhit · Stage 0 setup
+- **Tool:** Claude Code
+- **AI did:** checked Stage 0 against the repo and GitHub; added the commit hook, `.env.example`, ignore entries, Git names, README, journal and decision record; tested the hook with a fake token
+- **We decided:** to approve the plan as proposed, including using `pre-commit`
+- **Mistakes and how they were caught:** AI first said each person merges their own approved pull request. `CLAUDE.md` says the reviewer merges; AI corrected this when checking again.

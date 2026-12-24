@@ -22,7 +22,8 @@ Two people work on this repo. Likhit uses Claude Code. The partner does not and 
 - Changes to `app/schemas/`, migrations, dependencies or `docker-compose.yml` go in their own small pull request.
 - Never commit to `main`. Branch as `name/stage-topic`.
 - Open a small pull request at least at the end of each work session, after merging `origin/main` and running tests.
-- My partner reviews and merges. Never merge my own pull request.
+- My own pull requests need no approval from my partner. Merge them when I say so.
+- My partner's pull requests need my review and approval before merging.
 - Write each pull request so it can be reviewed without Claude Code: what changed, why, how to run it and what to check.
 - When I ask you to review my partner's pull request, explain it and list problems. I decide whether to approve.
 - On a merge conflict in my partner's code, show me both sides and stop.
