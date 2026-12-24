@@ -2,7 +2,7 @@
 
 You need no computer knowledge to read this. It explains what the project does, what each part is, why it is there and where it is used.
 
-**Status: planned,** except the data models, the commit check and branch protection. This describes the design.
+**Status: planned,** except the data models, the local databases, the commit check and branch protection. This describes the design.
 
 ## 1. The problem
 You pay an insurance company every year. If your car is damaged, you send a **claim**: a request for money. Someone at the company then asks:
@@ -116,7 +116,7 @@ A warning sign is called a **flag**. It means "look at this", never "this person
 | Term | Everyday meaning | Why |
 |---|---|---|
 | Docker | A lunchbox holding a program and all it needs | It runs the same on any computer |
-| Docker Compose | One instruction that opens all the lunchboxes | Starts the app and both databases |
+| Docker Compose | One instruction that opens all the lunchboxes | Starts both databases; the app joins later. **Built** (`docker-compose.yml`) |
 | Git | A save history for code | See or undo any change |
 | Commit | One saved step with a note | Shows how the project grew |
 | GitHub | A website that stores Git projects | Where others can read ours |

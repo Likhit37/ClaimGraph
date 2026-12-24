@@ -2,7 +2,7 @@
 
 An advisory system for motor insurance claims, using synthetic data only. `SPEC.md` says what it will do, and `CONCEPTS.md` explains it for beginners.
 
-**Status:** there is no application yet. What works today is the data models (`app/schemas/`), their tests and a check that runs before each commit.
+**Status:** there is no application yet. What works today is the data models (`app/schemas/`), their tests, the local databases and a check that runs before each commit.
 
 ## Set up the project
 
@@ -36,6 +36,23 @@ After that, every `git commit`:
 
 - runs `gitleaks`, which refuses the commit if it finds a secret
 - runs `ruff` on changed Python files
+
+## Start the databases
+
+Needs Docker Desktop running. Make your private settings file once, then edit the passwords in it (at least 8 characters):
+
+```
+cp .env.example .env
+```
+
+Start both databases, wait until they are ready, and stop them again:
+
+```
+docker compose up -d --wait
+docker compose stop
+```
+
+The passwords are fixed when the databases are first created. Changing `.env` later does not change them.
 
 ## Lint and test
 
