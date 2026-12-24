@@ -2,7 +2,7 @@
 
 You need no computer knowledge to read this. It explains what the project does, what each part is, why it is there and where it is used.
 
-**Status: planned,** except the commit check in section 9. This describes the design.
+**Status: planned,** except the commit check and branch protection in section 9. This describes the design.
 
 ## 1. The problem
 You pay an insurance company every year. If your car is damaged, you send a **claim**: a request for money. Someone at the company then asks:
@@ -123,6 +123,7 @@ A warning sign is called a **flag**. It means "look at this", never "this person
 | Pre-commit hook | A guard who checks before each save | Blocks secrets and messy code. **Built** (`.pre-commit-config.yaml`) |
 | gitleaks | A scanner that spots passwords and keys | Refuses a commit that holds one. **Built** (`.pre-commit-config.yaml`) |
 | ruff | A proofreader for Python code | Points out mistakes before they are saved. Set up in `.pre-commit-config.yaml`, not yet run: there is no Python code |
+| Branch protection | A lock on the main copy of the code | The partner's changes need approval before they go in. **Built** (GitHub repository settings, `main`) |
 | CI (GitHub Actions) | A robot that reruns the tests after each upload | Catches breakage early |
 | Streamlit | A kit for making simple web pages in Python | The demo screen (`ui/`) |
 | Claude Code | An AI assistant that writes code with you | Helps build this, following `CLAUDE.md` |
