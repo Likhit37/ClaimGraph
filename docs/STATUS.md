@@ -1,29 +1,24 @@
 # Project status
-Last updated: 2026-12-24
+Last updated: 2026-12-24 (night)
+
+Catching up on the overnight work: `docs/journal/2026-12-24-likhit-overnight.md`.
 
 ## Done
-- Spec, plan, working rules and beginner guide written
-- Public repo created: Likhit37/ClaimGraph
-- Partner cloned it and pushed branch `chore/f-setup-check`
-- Commit check (gitleaks, ruff) set up (pull request 5); a fake secret was blocked
-- Partner's pull request 1 approved and merged; 2 to 4 reviewed
-- `main` protected: the partner's pull requests need Likhit's approval
-- Docker installed on Likhit's PC; a test container ran
-- Stage 1 choices recorded and data models merged (pull requests 8 and 9)
-- Postgres (pgvector) and Neo4j run with Docker Compose
-- Sample data: 5 claims with PDFs and correct answers in `data/samples/`
-- Partner guide rewritten as a full catch-up
+- Stage 0: repository, commit check, `main` protected, partner set up
+- Stage 1: data models, Postgres and Neo4j in Docker, sample data with correct answers, shared libraries, PDF library, GitHub checks
+- Stage 2, early: decision rules (`app/workflow/decide.py`)
 
 ## In progress
-**Likhit:** Stage 1: my parts done (databases, sample data)
+**Likhit:** check the choices made overnight
 
-**Partner:** catch up with `docs/PARTNER_GUIDE.md`, then a libraries pull request and fixes to pull request 2
+**Partner:** replace the Gemini key; pull request 2 (database), then 3 (PDF parsing). 4 (search) waits for Stage 1
 
 ## Blocked
 - Nothing
 
 ## Next
-1. Partner sets up, reads the choices and models, and comments
-2. Rest of Stage 1: tables and migration, API, PDF parsing, CI
+1. Partner: fix pull request 2 and add the Alembic migration
+2. Partner: API routes and PDF parsing. Then Stage 1 is done
+3. Stage 2: embeddings, workflow, first 10 test claims
 
 There is no runnable application yet.

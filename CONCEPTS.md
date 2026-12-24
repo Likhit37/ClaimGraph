@@ -2,7 +2,7 @@
 
 You need no computer knowledge to read this. It explains what the project does, what each part is, why it is there and where it is used.
 
-**Status: planned,** except the data models, the local databases, the sample data, the commit check and branch protection. This describes the design.
+**Status: planned,** except the data models, the decision rules, the local databases, the sample data, the commit check, the GitHub checks and branch protection. This describes the design.
 
 ## 1. The problem
 You pay an insurance company every year. If your car is damaged, you send a **claim**: a request for money. Someone at the company then asks:
@@ -126,6 +126,8 @@ A warning sign is called a **flag**. It means "look at this", never "this person
 | Branch protection | A lock on the main copy of the code | The partner's changes need approval before they go in. **Built** (GitHub repository settings, `main`) |
 | uv | A shopping list for the code's building blocks, with exact versions | Gives us both the same libraries. **Built** (`pyproject.toml`, `uv.lock`) |
 | Gemini | Google's AI model service, used on its free tier | Reads documents and makes embeddings. Planned |
+| SQLAlchemy and psycopg | A translator between Python and the database | Lets code save and read claims. Installed; the code using it is planned (`app/db/`) |
+| httpx | A messenger that sends requests over the internet | Will call Gemini. Installed; planned (`app/retrieval/`) |
 | Alembic | A change log for the database's shape | Applies each change in order, on every computer. Planned |
 | reportlab | A tool that writes PDF files from code | Makes the sample policies and claim forms. **Built** (`data/generator.py`) |
 | pypdf | A tool that reads text out of PDF files | Will read claim documents. Lets tests confirm each fact is on the page we say. **Built** (`tests/test_generator.py`) |
