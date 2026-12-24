@@ -129,7 +129,7 @@ A warning sign is called a **flag**. It means "look at this", never "this person
 | Alembic | A change log for the database's shape | Applies each change in order, on every computer. Planned |
 | reportlab | A tool that writes PDF files from code | Makes the sample policies and claim forms. **Built** (`data/generator.py`) |
 | pypdf | A tool that reads text out of PDF files | Lets tests confirm each fact is on the page we say. **Built** (`tests/test_generator.py`) |
-| CI (GitHub Actions) | A robot that reruns the tests after each upload | Catches breakage early |
+| CI (GitHub Actions) | A robot that reruns the tests after each upload | Catches breakage early. **Built** (`.github/workflows/ci.yml`) |
 | Streamlit | A kit for making simple web pages in Python | The demo screen (`ui/`) |
 | Claude Code | An AI assistant that writes code with you | Helps Likhit build this, following `CLAUDE.md` |
 

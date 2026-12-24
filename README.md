@@ -64,6 +64,8 @@ Writes five made-up claims to `data/samples/`: claimants, policies and claims as
 
 ## Lint and test
 
+GitHub runs the tests, the lint check and a secret scan on every pull request.
+
 ```
 uv run pytest
 pre-commit run --all-files
