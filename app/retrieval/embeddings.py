@@ -30,11 +30,26 @@ class HTTPCompatibleEmbedder:
         dimension: int = 768,
         timeout: float = 30.0,
     ) -> None:
-        self.base_url = (
-            base_url or os.getenv("EMBEDDING_BASE_URL", "http://localhost:11434/v1")
-        ).rstrip("/")
-        self.api_key = api_key or os.getenv("EMBEDDING_API_KEY", "ollama")
-        self.model = model or os.getenv("EMBEDDING_MODEL", "nomic-embed-text")
+        raw_url = (
+            base_url
+            if base_url is not None
+            else os.getenv("EMBEDDING_BASE_URL", "")
+        )
+        raw_model = (
+            model if model is not None else os.getenv("EMBEDDING_MODEL", "")
+        )
+        raw_key = (
+            api_key if api_key is not None else os.getenv("EMBEDDING_API_KEY")
+        )
+
+        if not raw_url.strip():
+            raise ValueError("base_url or EMBEDDING_BASE_URL must be set")
+        if not raw_model.strip():
+            raise ValueError("model or EMBEDDING_MODEL must be set")
+
+        self.base_url = raw_url.strip().rstrip("/")
+        self.model = raw_model.strip()
+        self.api_key = raw_key.strip() if raw_key else None
         self.dimension = dimension
         self.timeout = timeout
 
@@ -42,9 +57,12 @@ class HTTPCompatibleEmbedder:
         if not texts:
             return []
 
+        headers = (
+            {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
+        )
         response = httpx.post(
             f"{self.base_url}/embeddings",
-            headers={"Authorization": f"Bearer {self.api_key}"},
+            headers=headers,
             json={"model": self.model, "input": texts},
             timeout=self.timeout,
         )

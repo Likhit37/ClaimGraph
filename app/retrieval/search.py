@@ -33,11 +33,15 @@ def reciprocal_rank_fusion(
     items: dict[int, SearchResult] = {}
 
     for rank, result in enumerate(vector_results, start=1):
-        scores[result.chunk_id] = scores.get(result.chunk_id, 0.0) + 1.0 / (k + rank)
+        scores[result.chunk_id] = scores.get(result.chunk_id, 0.0) + 1.0 / (
+            k + rank
+        )
         items[result.chunk_id] = result
 
     for rank, result in enumerate(fts_results, start=1):
-        scores[result.chunk_id] = scores.get(result.chunk_id, 0.0) + 1.0 / (k + rank)
+        scores[result.chunk_id] = scores.get(result.chunk_id, 0.0) + 1.0 / (
+            k + rank
+        )
         items[result.chunk_id] = result
 
     ranked_ids = sorted(scores, key=lambda cid: (-scores[cid], cid))[:top_k]
@@ -99,17 +103,25 @@ def full_text_search(
 ) -> list[SearchResult]:
     sql = text(
         """
+        WITH q AS (
+            SELECT NULLIF(
+                replace(plainto_tsquery('english', :query)::text, ' & ', ' | '),
+                ''
+            )::tsquery AS tsq
+        )
         SELECT
             c.id AS chunk_id,
             c.document_id,
             d.filename,
             c.page,
             c.content,
-            ts_rank_cd(c.tsv, plainto_tsquery('english', :query)) AS score
+            ts_rank(c.tsv, q.tsq) AS score
         FROM chunks c
         JOIN documents d ON d.id = c.document_id
+        CROSS JOIN q
         WHERE d.policy_id = :policy_id
-          AND c.tsv @@ plainto_tsquery('english', :query)
+          AND q.tsq IS NOT NULL
+          AND c.tsv @@ q.tsq
         ORDER BY score DESC
         LIMIT :limit
         """
