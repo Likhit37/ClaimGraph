@@ -29,6 +29,7 @@ pytestmark = pytest.mark.skipif(
 
 
 def test_hybrid_search_queries_and_policy_isolation():
+    assert DATABASE_URL is not None
     engine = create_engine(DATABASE_URL)
     vec_match = [1.0] + [0.0] * 767
     vec_other = [0.0, 1.0] + [0.0] * 766
