@@ -11,3 +11,6 @@ The partner's pull requests need Likhit's review and approval. Likhit's pull req
 
 ## What we give up
 No second person checks Likhit's code before it reaches `main`. Tests and the commit check matter more for that code.
+
+## Update, 2026-12-24
+Likhit also asked that Claude Code push and merge Likhit's pull requests without asking, once tests and lint pass. Starting a stage still needs Likhit's approval, and the partner's pull requests still need Likhit's review.
