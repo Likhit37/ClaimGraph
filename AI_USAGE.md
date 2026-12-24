@@ -21,3 +21,9 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** wrote the decision records, set up `uv`, checked current Gemini model names in Google's documentation; drafted the data models and their tests, and merged them at Likhit's request
 - **We decided:** `uv`, Gemini free tier, 768-dimension embeddings, SQLAlchemy with Alembic, no paid services
 - **Mistakes and how they were caught:** two style points in a test, caught by the commit check
+
+## 2026-12-24 · Likhit · Stage 1: reviews, databases
+- **Tool:** Claude Code
+- **AI did:** posted review changes on the partner's pull requests; wrote and tested `docker-compose.yml`
+- **We decided:** to approve the plan as proposed
+- **Mistakes and how they were caught:** a command too complex for the safety check to read; it was split into simpler steps

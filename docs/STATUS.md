@@ -10,9 +10,10 @@ Last updated: 2026-12-24
 - `main` protected: the partner's pull requests need Likhit's approval
 - Docker installed on Likhit's PC; a test container ran
 - Stage 1 choices recorded and data models merged (pull requests 8 and 9)
+- Postgres (pgvector) and Neo4j run with Docker Compose
 
 ## In progress
-**Likhit:** Stage 1: next is Docker Compose and the sample-data generator
+**Likhit:** Stage 1: sample-data generator
 
 **Partner:** install the commit hook; fix pull request 2 (3 and 4 on hold)
 
