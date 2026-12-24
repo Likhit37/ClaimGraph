@@ -20,6 +20,8 @@ python -m pip install pre-commit
 python -m pre_commit install
 ```
 
+On Windows, if `python` is not found, type `py` instead.
+
 The first run downloads the checkers, so it needs internet and takes a few minutes.
 
 After that, every `git commit`:
