@@ -17,7 +17,7 @@ Last updated: 2026-12-24
 ## In progress
 **Likhit:** Stage 1: my parts done (databases, sample data)
 
-**Partner:** catch up with `docs/PARTNER_GUIDE.md`, then a libraries pull request and fixes to pull request 2
+**Partner (Abhinav):** PR #4 (`feat/task-9-hybrid-search`) updated and on hold until Stage 1 finishes; next up is the Stage 1 libraries PR and fixes to PR #2
 
 ## Blocked
 - Nothing

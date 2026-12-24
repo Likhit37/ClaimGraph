@@ -39,3 +39,15 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** created `.env` with random passwords it never displayed, started the databases, rewrote the partner guide and updated other docs
 - **We decided:** that the guide should assume the reader has seen nothing so far
 - **Mistakes and how they were caught:** stopping the databases had force-killed Neo4j; noticed from the exit code during testing and fixed
+
+## 2026-12-24 · Abhinav · Stage 2 prep: PR #4 review fixes
+- **Tool:** Gemini (chat)
+- **AI did:** helped merge `origin/main`, remove `requirements.txt`, switch `app/retrieval/embeddings.py` to `GeminiEmbedder` (`batchEmbedContents`, 768 dims, prefixes, `429` retries), switch `full_text_search()` to OR `tsquery`, clean up `tests/test_search.py`, and debug Git, `uv`, Ruff, and smoke-test errors
+- **We decided:** keep `pyproject.toml` and `uv.lock` untouched on this branch (libraries go in the separate Stage 1 PR), verify `gemini-embedding-2` with a local gitignored `.env` key, and keep PR #4 on hold until Stage 1 finishes
+- **Mistakes and how they were caught:**
+  - Commit `02a7439` left edited files unstaged; caught in review and verified with `git status` and `git diff --name-status origin/main...HEAD`
+  - `git merge` opened Vim without `-m`; finished cleanly in a fresh terminal with `git commit -m`
+  - `uv run --with ... pytest` bypassed the overlay env; switched to `python -m pytest`
+  - Ruff flagged two `TRY004` errors (`ValueError` after `isinstance` checks); changed to `TypeError`
+  - First smoke tests returned HTTP `400` (`API_KEY_INVALID`) because `.env` was empty while `$env:GEMINI_API_KEY` still held the placeholder; fixed by saving a local key to `.env`
+  - An earlier local commit accidentally included an API key in `AI_USAGE.md`; caught by GitHub Push Protection, reset before reaching the remote, and replaced with a clean commit
