@@ -27,3 +27,9 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** posted review changes on the partner's pull requests; wrote and tested `docker-compose.yml`
 - **We decided:** to approve the plan as proposed
 - **Mistakes and how they were caught:** a command too complex for the safety check to read; it was split into simpler steps
+
+## 2026-12-24 · Likhit · Stage 1: sample data
+- **Tool:** Claude Code
+- **AI did:** wrote the generator, its tests and the sample files
+- **We decided:** the five cases and the two PDF libraries, as proposed in the approved plan
+- **Mistakes and how they were caught:** two style errors, caught by the commit check

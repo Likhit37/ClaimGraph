@@ -2,7 +2,7 @@
 
 An advisory system for motor insurance claims, using synthetic data only. `SPEC.md` says what it will do, and `CONCEPTS.md` explains it for beginners.
 
-**Status:** there is no application yet. What works today is the data models (`app/schemas/`), their tests, the local databases and a check that runs before each commit.
+**Status:** there is no application yet. What works today is the data models (`app/schemas/`), their tests, the local databases, a sample-data generator and a check that runs before each commit.
 
 ## Set up the project
 
@@ -53,6 +53,14 @@ docker compose stop
 ```
 
 The passwords are fixed when the databases are first created. Changing `.env` later does not change them.
+
+## Sample data
+
+```
+uv run python -m data.generator
+```
+
+Writes five made-up claims to `data/samples/`: claimants, policies and claims as JSON, their PDFs, and the correct answers in `expected.json`.
 
 ## Lint and test
 
