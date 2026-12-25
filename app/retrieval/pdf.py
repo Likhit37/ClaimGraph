@@ -1,8 +1,9 @@
 import hashlib
+import io
 from dataclasses import dataclass
 from pathlib import Path
 
-import pymupdf
+from pypdf import PdfReader
 
 # =============================================================================
 # Data Structures
@@ -41,12 +42,11 @@ def compute_sha256(data: bytes) -> str:
 
 def extract_pages(pdf_bytes: bytes) -> list[PageText]:
     pages: list[PageText] = []
-    with pymupdf.open(stream=pdf_bytes, filetype="pdf") as doc:
-        for page in doc:
-            raw_text = page.get_text("text", sort=True)
-            cleaned = " ".join(raw_text.split())
-            if cleaned:
-                pages.append(PageText(page=page.number + 1, text=cleaned))
+    reader = PdfReader(io.BytesIO(pdf_bytes))
+    for number, page in enumerate(reader.pages, start=1):
+        cleaned = " ".join((page.extract_text() or "").split())
+        if cleaned:
+            pages.append(PageText(page=number, text=cleaned))
     return pages
 
 
@@ -64,34 +64,24 @@ def chunk_pages(
         raise ValueError("chunk_overlap must be smaller than chunk_size")
 
     chunks: list[TextChunk] = []
-    step = chunk_size - chunk_overlap
-
     for page_item in pages:
-        text = page_item.text
-        if len(text) <= chunk_size:
-            chunks.append(
-                TextChunk(page=page_item.page, chunk_index=0, content=text)
-            )
-            continue
-
+        words = page_item.text.split()
         start = 0
-        idx = 0
-        while start < len(text):
-            end = start + chunk_size
-            slice_text = text[start:end].strip()
-            if slice_text:
-                chunks.append(
-                    TextChunk(
-                        page=page_item.page,
-                        chunk_index=idx,
-                        content=slice_text,
-                    )
-                )
-                idx += 1
-            if end >= len(text):
+        index = 0
+        while start < len(words):
+            end = start + 1
+            while end < len(words) and len(" ".join(words[start : end + 1])) <= chunk_size:
+                end += 1
+            content = " ".join(words[start:end])
+            chunks.append(TextChunk(page=page_item.page, chunk_index=index, content=content))
+            index += 1
+            if end == len(words):
                 break
-            start += step
-
+            # Step back over whole words so the next chunk repeats a little.
+            back = end
+            while back - 1 > start and len(" ".join(words[back - 1 : end])) <= chunk_overlap:
+                back -= 1
+            start = back
     return chunks
 
 

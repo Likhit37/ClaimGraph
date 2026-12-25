@@ -1,4 +1,6 @@
-import pymupdf
+import io
+
+from reportlab.pdfgen import canvas
 
 from app.retrieval.pdf import parse_pdf_bytes
 
@@ -8,13 +10,13 @@ from app.retrieval.pdf import parse_pdf_bytes
 
 
 def make_sample_pdf(page_texts: list[str]) -> bytes:
-    doc = pymupdf.open()
+    buffer = io.BytesIO()
+    pdf = canvas.Canvas(buffer)
     for text in page_texts:
-        page = doc.new_page()
-        page.insert_text((50, 72), text)
-    pdf_bytes = doc.tobytes()
-    doc.close()
-    return pdf_bytes
+        pdf.drawString(50, 750, text)
+        pdf.showPage()
+    pdf.save()
+    return buffer.getvalue()
 
 
 # =============================================================================
@@ -37,3 +39,15 @@ def test_parse_pdf_preserves_page_numbers_and_hash():
     assert result.pages[0].page == 1
     assert result.pages[1].page == 2
     assert any(c.page == 2 and "Exclusions" in c.content for c in result.chunks)
+
+
+def test_chunk_pages_keeps_words_whole():
+    page_text = "Coverage applies to accidental collision damage while the driver holds a valid license."
+    pdf_bytes = make_sample_pdf([page_text])
+    result = parse_pdf_bytes(pdf_bytes, filename="policy.pdf", chunk_size=40, chunk_overlap=10)
+
+    expected_words = set(page_text.split())
+    assert len(result.chunks) >= 2
+    for chunk in result.chunks:
+        for word in chunk.content.split():
+            assert word in expected_words
