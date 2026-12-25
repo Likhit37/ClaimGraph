@@ -1,8 +1,9 @@
 import io
 
+from pypdf import PageObject
 from reportlab.pdfgen import canvas
 
-from app.retrieval.pdf import parse_pdf_bytes
+from app.retrieval.pdf import PageText, chunk_pages, parse_pdf_bytes
 
 # =============================================================================
 # Helper
@@ -51,3 +52,25 @@ def test_chunk_pages_keeps_words_whole():
     for chunk in result.chunks:
         for word in chunk.content.split():
             assert word in expected_words
+
+
+def test_blank_page_keeps_later_page_numbers():
+    pdf_bytes = make_sample_pdf(["First page.", "", "Third page."])
+    result = parse_pdf_bytes(pdf_bytes, filename="policy.pdf")
+    assert [p.page for p in result.pages] == [1, 3]
+
+
+def test_long_page_loses_no_words():
+    words = [f"w{n}" for n in range(100)]
+    page = PageText(page=1, text=" ".join(words))
+    chunks = chunk_pages([page], chunk_size=40, chunk_overlap=10)
+    assert {w for c in chunks for w in c.content.split()} == set(words)
+    assert all(len(c.content) <= 40 for c in chunks)
+    assert [c.chunk_index for c in chunks] == list(range(len(chunks)))
+    assert chunks[0].content.split()[-1] in chunks[1].content.split()
+
+
+def test_nul_characters_are_removed(monkeypatch):
+    monkeypatch.setattr(PageObject, "extract_text", lambda self: "Amount \x00 5000")
+    result = parse_pdf_bytes(make_sample_pdf(["Amount"]), filename="a.pdf")
+    assert result.pages[0].text == "Amount 5000"
