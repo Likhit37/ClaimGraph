@@ -1,9 +1,11 @@
 from datetime import date
 from decimal import Decimal
+from io import BytesIO
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, status
 from pydantic import BaseModel
+from pypdf import PdfReader
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -13,6 +15,10 @@ from app.db.session import get_db
 from app.retrieval.pdf import parse_pdf_bytes
 
 app = FastAPI(title="ClaimGraph API", version="0.1.0")
+
+MAX_PDF_BYTES = 10 * 1024 * 1024
+MAX_PDF_PAGES = 100
+MAX_PDF_CHARS = 500_000
 
 
 # =============================================================================
@@ -39,6 +45,8 @@ class DocumentSummary(BaseModel):
     filename: str
     sha256: str
     pages: int
+    total_pages: int
+    missing_pages: int
     chunks: int
 
 
@@ -84,8 +92,21 @@ async def _parse_and_store_pdf(
 ) -> DocumentSummary:
     pdf_bytes = await upload.read()
     filename = upload.filename or "document.pdf"
+    if len(pdf_bytes) > MAX_PDF_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail=f"PDF '{filename}' exceeds the 10 MB limit.",
+        )
     try:
+        total_pages = len(PdfReader(BytesIO(pdf_bytes)).pages)
+        if total_pages > MAX_PDF_PAGES:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"PDF '{filename}' exceeds {MAX_PDF_PAGES} pages.",
+            )
         parsed = parse_pdf_bytes(pdf_bytes, filename=filename)
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -96,6 +117,11 @@ async def _parse_and_store_pdf(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"PDF '{filename}' contains no extractable text.",
+        )
+    if sum(len(p.text) for p in parsed.pages) > MAX_PDF_CHARS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"PDF '{filename}' exceeds {MAX_PDF_CHARS} characters.",
         )
 
     doc = Document(
@@ -121,6 +147,8 @@ async def _parse_and_store_pdf(
         filename=doc.filename,
         sha256=doc.sha256,
         pages=len(parsed.pages),
+        total_pages=total_pages,
+        missing_pages=max(0, total_pages - len(parsed.pages)),
         chunks=len(parsed.chunks),
     )
 
