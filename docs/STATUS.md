@@ -9,7 +9,7 @@ Last updated: 2026-12-25
 ## In progress
 **Likhit:** review the partner's next pull requests
 
-**Partner:** the API, the last Stage 1 item
+**Partner:** the API, the last Stage 1 item. Pull request 4 (search) is ready apart from log entries and waits for Stage 1
 
 ## Blocked
 - Nothing
