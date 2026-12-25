@@ -51,3 +51,11 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** tested the Gemini key, ran both pull requests against throwaway databases, tried to break them, rehearsed the database migration and wrote the review notes
 - **We decided:** to approve and merge pull requests 2 and 3, and to keep feedback in files instead of public comments
 - **Mistakes and how they were caught:** a suggested test did not exercise its fix; running it showed this
+### 2026-12-25 — Stage 1 FastAPI Ingestion API (eat/stage-1-api) — Abhinav
+- **Tools used:** Gemini (implementation guidance, test design, and review-item verification).
+- **What was done:**
+  - Built constant-time bearer token auth (hmac.compare_digest against API_BEARER_TOKEN) in pp/api/auth.py using Annotated[..., Depends(...)].
+  - Implemented GET /health, POST /claimants, POST /policies (documents.policy_id only), and POST /claims (documents.claim_id only) in pp/api/main.py with explicit db.flush() before child inserts.
+  - Added PDF guardrails (MAX_PDF_BYTES = 10 MB, MAX_PDF_PAGES = 100, MAX_PDF_CHARS = 500_000, 	otal_pages/missing_pages, rejecting empty/unreadable/encrypted PDFs).
+  - Added 	ests/conftest.py and 	ests/test_api.py; resolved Ruff B008 warnings.
+- **Verification:** uv run pytest (67 passed) and uvx pre-commit run --all-files (gitleaks, uff) passed locally.
