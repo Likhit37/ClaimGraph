@@ -49,7 +49,7 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 ## 2026-12-25 · Likhit · Reviews of pull requests 2 and 3
 - **Tool:** Claude Code, with several AI reviewers working in parallel
 - **AI did:** tested the Gemini key, ran both pull requests against throwaway databases, tried to break them, rehearsed the database migration and wrote the review notes
-- **We decided:** to approve and merge pull requests 2 and 3, and to keep feedback in files instead of public comments
+- **We decided:** to approve and merge pull requests 2 and 3 (pull request 4 needs changes), and to keep feedback in files instead of public comments
 - **Mistakes and how they were caught:** a suggested test did not exercise its fix; running it showed this
 ### 2026-12-25 — Stage 1 FastAPI Ingestion API (eat/stage-1-api) — Abhinav
 - **Tools used:** Gemini (implementation guidance, test design, and review-item verification).
