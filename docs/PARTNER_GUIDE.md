@@ -140,11 +140,12 @@ Since 25 December, review feedback is in `docs/reviews/` instead of comments on 
 | [3](https://github.com/Likhit37/ClaimGraph/pull/3), PDF parsing | Merged, with follow-ups |
 | [24](https://github.com/Likhit37/ClaimGraph/pull/24), migration | Merged |
 | [25](https://github.com/Likhit37/ClaimGraph/pull/25), PDF fixes | Merged |
+| [28](https://github.com/Likhit37/ClaimGraph/pull/28), API libraries | Merged |
 | [4](https://github.com/Likhit37/ClaimGraph/pull/4), search | Changes done. Waits for Stage 1: `docs/reviews/2026-12-25-pr4-search.md` |
 
 **In this order:**
 1. `git switch main`, `git pull`, `uv sync`.
-2. The API. Read the "watch out" lists in `docs/reviews/2026-12-25-pr2-database.md` and `2026-12-25-pr3-pdf.md`.
+2. The API: open a pull request for it. Read the "watch out" lists in `docs/reviews/2026-12-25-pr2-database.md` and `2026-12-25-pr3-pdf.md`.
 3. The small items in `docs/reviews/2026-12-25-pr24-pr25.md`, in your next pull request.
 
 ## 11. To agree with Likhit
