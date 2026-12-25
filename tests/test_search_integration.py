@@ -66,6 +66,14 @@ def test_hybrid_search_queries_and_policy_isolation():
                         """
                     )
                 )
+                db.execute(
+                    text(
+                        """
+                        INSERT INTO claims (id, policy_id, claimant_id, status)
+                        VALUES ('TEST-CLM-1', 'TEST-POL-1', 'TEST-CLMNT', 'received')
+                        """
+                    )
+                )
                 doc1 = db.execute(
                     text(
                         """
@@ -80,6 +88,15 @@ def test_hybrid_search_queries_and_policy_isolation():
                         """
                         INSERT INTO documents (policy_id, filename, sha256)
                         VALUES ('TEST-POL-2', 'policy2.pdf', 'hash2')
+                        RETURNING id
+                        """
+                    )
+                ).scalar_one()
+                claim_doc = db.execute(
+                    text(
+                        """
+                        INSERT INTO documents (policy_id, claim_id, filename, sha256)
+                        VALUES ('TEST-POL-1', 'TEST-CLM-1', 'claim_note.pdf', 'hash3')
                         RETURNING id
                         """
                     )
@@ -104,12 +121,18 @@ def test_hybrid_search_queries_and_policy_isolation():
                             :doc2, 1,
                             'Driving under the influence of alcohol is excluded.',
                             CAST(:vec_match AS vector)
+                        ),
+                        (
+                            :claim_doc, 1,
+                            'Claimant states alcohol should be covered.',
+                            CAST(:vec_match AS vector)
                         )
                         """
                     ),
                     {
                         "doc1": doc1,
                         "doc2": doc2,
+                        "claim_doc": claim_doc,
                         "vec_match": vec_match_lit,
                         "vec_other": vec_other_lit,
                     },
@@ -122,14 +145,14 @@ def test_hybrid_search_queries_and_policy_isolation():
                 fts_hits = full_text_search(db, long_question, "TEST-POL-1")
                 vec_hits = vector_search(db, vec_match, "TEST-POL-1")
                 hybrid_hits = hybrid_search(
-                    db, long_question, vec_match, "TEST-POL-1", top_k=2
+                    db, long_question, vec_match, "TEST-POL-1", top_k=5
                 )
 
                 assert len(fts_hits) == 1
                 assert fts_hits[0].filename == "policy1.pdf"
                 assert fts_hits[0].page == 2
 
-                assert vec_hits[0].filename == "policy1.pdf"
+                assert all(h.filename == "policy1.pdf" for h in vec_hits)
                 assert vec_hits[0].page == 2
 
                 assert all(h.filename == "policy1.pdf" for h in hybrid_hits)

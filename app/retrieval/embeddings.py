@@ -9,6 +9,9 @@ import httpx
 # =============================================================================
 
 GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta"
+BATCH_SIZE = 100  # the most one request may hold
+RETRY_STATUSES = {429, 500, 502, 503, 504}
+MAX_WAIT = 60.0
 
 
 class Embedder(Protocol):
@@ -66,7 +69,12 @@ class GeminiEmbedder:
         if not texts:
             return []
         formatted = [f"title: none | text: {text}" for text in texts]
-        return self._batch_embed(formatted)
+        vectors: list[list[float]] = []
+        for start in range(0, len(formatted), BATCH_SIZE):
+            vectors.extend(
+                self._batch_embed(formatted[start : start + BATCH_SIZE])
+            )
+        return vectors
 
     def embed_query(self, text: str) -> list[float]:
         formatted = f"task: search result | query: {text}"
@@ -86,14 +94,21 @@ class GeminiEmbedder:
         }
 
         for attempt in range(self.max_retries + 1):
-            response = httpx.post(
-                url,
-                headers={"x-goog-api-key": self.api_key},
-                json=body,
-                timeout=self.timeout,
-            )
-            if response.status_code == 429 and attempt < self.max_retries:
-                time.sleep(self._retry_delay(response, attempt))
+            last = attempt == self.max_retries
+            try:
+                response = httpx.post(
+                    url,
+                    headers={"x-goog-api-key": self.api_key},
+                    json=body,
+                    timeout=self.timeout,
+                )
+            except httpx.TransportError:
+                if last:
+                    raise
+                time.sleep(min(self.retry_base_delay * (2**attempt), MAX_WAIT))
+                continue
+            if response.status_code in RETRY_STATUSES and not last:
+                time.sleep(min(self._retry_delay(response, attempt), MAX_WAIT))
                 continue
             response.raise_for_status()
             return self._parse_embeddings(response.json(), len(formatted_texts))

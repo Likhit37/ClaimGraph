@@ -83,6 +83,7 @@ def vector_search(
         FROM chunks c
         JOIN documents d ON d.id = c.document_id
         WHERE d.policy_id = :policy_id
+          AND d.claim_id IS NULL
           AND c.embedding IS NOT NULL
         ORDER BY c.embedding <=> CAST(:embedding AS vector)
         LIMIT :limit
@@ -120,6 +121,7 @@ def full_text_search(
         JOIN documents d ON d.id = c.document_id
         CROSS JOIN q
         WHERE d.policy_id = :policy_id
+          AND d.claim_id IS NULL
           AND q.tsq IS NOT NULL
           AND c.tsv @@ q.tsq
         ORDER BY score DESC
