@@ -62,3 +62,11 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** tested the Gemini key, ran both pull requests against throwaway databases, tried to break them, rehearsed the database migration and wrote the review notes
 - **We decided:** to approve and merge pull requests 2 and 3 (pull request 4 needs changes), and to keep feedback in files instead of public comments
 - **Mistakes and how they were caught:** a suggested test did not exercise its fix; running it showed this
+
+### 2026-12-25 — PR #4 Hybrid Search Review Fixes (`feat/task-9-hybrid-search`) — Abhinav
+- **Tools used:** Gemini (review-item implementation, retry/batching test design, and merge-conflict resolution).
+- **What was done:**
+  - Added 100-text batching and 5xx/`httpx.TransportError` retry handling (`MAX_WAIT = 60.0`) in `app/retrieval/embeddings.py`.
+  - Added `AND d.claim_id IS NULL` to policy search queries in `app/retrieval/search.py` to exclude claim documents.
+  - Added 4 limit/retry tests in `tests/test_embedding_limits.py` and updated `tests/test_search_integration.py`.
+- **Verification:** `uv run pytest` (73 passed, 1 skipped) and `uvx pre-commit run --all-files` (`gitleaks`, `ruff`) passed locally.
