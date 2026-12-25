@@ -42,7 +42,7 @@ Good to know: `alembic check` does not notice a changed `CHECK` rule, default or
 | Saving a claimant, policy and claim in one `commit()` fails | The tables have no `relationship()`, so SQLAlchemy may save the claim first. Call `db.flush()` after the claimant and after the policy |
 | `SessionLocal` has `autoflush=False` | A search does not see rows you added but have not flushed. Flush before checking for duplicates |
 | Importing `app.db.session` needs `DATABASE_URL` | GitHub sets none, so the first API test will fail there. Set a dummy value in `tests/conftest.py` |
-| Search filters on `documents.policy_id` (pull request 4) | Set it on every policy document, or search will not find it |
+| Search filters on `documents.policy_id` (pull request 4) | Set it on every policy document, or search will not find it. Never set it on a claim document |
 | The sample JSON has `document` and `documents` fields | They are not columns. Turn each file into a row in `documents` |
 
 Later, when the LangGraph checkpointer adds its own tables (Stage 4), tell Alembic to ignore them in `env.py` (`include_object`), or it will propose deleting them.

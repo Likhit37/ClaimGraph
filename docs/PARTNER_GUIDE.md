@@ -136,14 +136,14 @@ Since 25 December, review feedback is in `docs/reviews/` instead of comments on 
 | [16](https://github.com/Likhit37/ClaimGraph/pull/16), libraries | Merged |
 | [2](https://github.com/Likhit37/ClaimGraph/pull/2), database | Merged |
 | [3](https://github.com/Likhit37/ClaimGraph/pull/3), PDF parsing | Merged, with follow-ups |
-| [4](https://github.com/Likhit37/ClaimGraph/pull/4), search | Good, waiting for Stage 1. Now conflicts with `main` in `AI_USAGE.md` and `docs/STATUS.md` |
+| [4](https://github.com/Likhit37/ClaimGraph/pull/4), search | Needs changes, waits for Stage 1: `docs/reviews/2026-12-25-pr4-search.md` |
 
 **In this order:**
 1. `git switch main`, `git pull`, `uv sync`.
 2. The Alembic migration, in a pull request of its own: `docs/reviews/2026-12-25-pr2-database.md`.
 3. The follow-ups for PDF parsing: `docs/reviews/2026-12-25-pr3-pdf.md`.
 4. The API. Both review files list what to watch out for.
-5. Pull request 4, when Stage 1 is finished. It also needs batches of 100 and retries on server errors.
+5. Pull request 4, when Stage 1 is finished: `docs/reviews/2026-12-25-pr4-search.md`.
 
 ## 11. To agree with Likhit
 - The choices in section 3 and the models in section 8.
