@@ -50,4 +50,15 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
   - `uv run --with ... pytest` bypassed the overlay env; switched to `python -m pytest`
   - Ruff flagged two `TRY004` errors (`ValueError` after `isinstance` checks); changed to `TypeError`
   - First smoke tests returned HTTP `400` (`API_KEY_INVALID`) because `.env` was empty while `$env:GEMINI_API_KEY` still held the placeholder; fixed by saving a local key to `.env`
-  - An earlier local commit accidentally included an API key in `AI_USAGE.md`; caught by GitHub Push Protection, reset before reaching the remote, and replaced with a clean commit
+
+## 2026-12-24 · Likhit · Overnight work
+- **Tool:** Claude Code, working alone under Likhit's approval until morning
+- **AI did:** reviewed the partner's pull requests; merged one; added GitHub checks, a secret rule, the PDF library choice and the decision rules; updated the docs
+- **We decided:** Likhit delegated approvals overnight. The choices made are listed in `docs/journal/2026-12-24-likhit-overnight.md` for review
+- **Mistakes and how they were caught:** one string the linter refused, caught by the commit check
+
+## 2026-12-25 · Likhit · Reviews of pull requests 2 and 3
+- **Tool:** Claude Code, with several AI reviewers working in parallel
+- **AI did:** tested the Gemini key, ran both pull requests against throwaway databases, tried to break them, rehearsed the database migration and wrote the review notes
+- **We decided:** to approve and merge pull requests 2 and 3 (pull request 4 needs changes), and to keep feedback in files instead of public comments
+- **Mistakes and how they were caught:** a suggested test did not exercise its fix; running it showed this

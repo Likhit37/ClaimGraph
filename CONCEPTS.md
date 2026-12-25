@@ -2,7 +2,7 @@
 
 You need no computer knowledge to read this. It explains what the project does, what each part is, why it is there and where it is used.
 
-**Status: planned,** except the data models, the local databases, the sample data, the commit check and branch protection. This describes the design.
+**Status: planned,** except the data models, the database table descriptions, PDF reading and chunking, the decision rules, the local databases, the sample data, the commit check, the GitHub checks and branch protection. This describes the design.
 
 ## 1. The problem
 You pay an insurance company every year. If your car is damaged, you send a **claim**: a request for money. Someone at the company then asks:
@@ -121,15 +121,18 @@ A warning sign is called a **flag**. It means "look at this", never "this person
 | Commit | One saved step with a note | Shows how the project grew |
 | GitHub | A website that stores Git projects | Where others can read ours |
 | Pre-commit hook | A guard who checks before each save | Blocks secrets and messy code. **Built** (`.pre-commit-config.yaml`) |
-| gitleaks | A scanner that spots passwords and keys | Refuses a commit that holds one. **Built** (`.pre-commit-config.yaml`) |
+| gitleaks | A scanner that spots passwords and keys | Refuses a commit that holds one. **Built** (`.pre-commit-config.yaml`, extra rule in `.gitleaks.toml`) |
 | ruff | A proofreader for Python code | Points out mistakes before they are saved. **Built** (`.pre-commit-config.yaml`) |
 | Branch protection | A lock on the main copy of the code | The partner's changes need approval before they go in. **Built** (GitHub repository settings, `main`) |
 | uv | A shopping list for the code's building blocks, with exact versions | Gives us both the same libraries. **Built** (`pyproject.toml`, `uv.lock`) |
 | Gemini | Google's AI model service, used on its free tier | Reads documents and makes embeddings. Planned |
+| SQLAlchemy and psycopg | A translator between Python and the database | Lets code save and read claims. The table descriptions and connection code are **built** (`app/db/`). Nothing creates the tables until the Alembic migration exists |
+| httpx | A messenger that sends requests over the internet | Will call Gemini. Installed; planned (`app/retrieval/`) |
 | Alembic | A change log for the database's shape | Applies each change in order, on every computer. Planned |
 | reportlab | A tool that writes PDF files from code | Makes the sample policies and claim forms. **Built** (`data/generator.py`) |
-| pypdf | A tool that reads text out of PDF files | Lets tests confirm each fact is on the page we say. **Built** (`tests/test_generator.py`) |
-| CI (GitHub Actions) | A robot that reruns the tests after each upload | Catches breakage early |
+| pypdf | A tool that reads text out of PDF files | Reads claim documents (`app/retrieval/`). Also lets tests confirm each fact is on the page we say. **Built** (`tests/test_generator.py`) |
+| Decision rules | A fixed checklist, applied in order, that turns the findings into approve, reject or ask a human | The same findings always give the same answer, and no AI decides. **Built** (`app/workflow/decide.py`) |
+| CI (GitHub Actions) | A robot that reruns the tests after each upload | Catches breakage early. **Built** (`.github/workflows/ci.yml`) |
 | Streamlit | A kit for making simple web pages in Python | The demo screen (`ui/`) |
 | Claude Code | An AI assistant that writes code with you | Helps Likhit build this, following `CLAUDE.md` |
 
