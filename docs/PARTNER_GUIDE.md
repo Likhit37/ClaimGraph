@@ -26,7 +26,7 @@ Read in this order: `CONCEPTS.md` (plain-language ideas), `SPEC.md` (what to bui
 | Database tables | Done (your pull request 2) |
 | Database migration | Yours, next. Steps in `docs/reviews/2026-12-25-pr2-database.md` |
 | API with bearer token and `POST` routes | Yours. Not started |
-| PDF parsing and page-aware chunks | Yours. Pull request 3 is reviewed and waits for Likhit |
+| PDF parsing and page-aware chunks | Done (your pull request 3). Small follow-ups in `docs/reviews/2026-12-25-pr3-pdf.md` |
 | GitHub Actions for lint and tests | Done, in `.github/workflows/ci.yml` |
 
 Stage 1 is finished when a sample policy and claim can be stored and the GitHub checks pass. There is no runnable application yet.
@@ -55,6 +55,7 @@ Likhit decided these. Please read them and say if you disagree.
 |---|---|
 | `app/schemas/` | The data models every step uses |
 | `app/db/` | The database tables and the connection to them |
+| `app/retrieval/` | Reading PDFs into page-numbered chunks |
 | `app/workflow/decide.py` | The rules that give approve, reject or review |
 | `.github/workflows/ci.yml`, `.gitleaks.toml` | The GitHub checks and our extra secret rule |
 | `data/generator.py`, `data/samples/` | Made-up claims, policies, PDFs and correct answers |
@@ -103,7 +104,7 @@ uv run python -m data.generator
 pre-commit run --all-files
 docker compose stop
 ```
-You should see both databases become healthy, all tests pass (60 on 25 December) and both checks say `Passed`. The generator rewrites the same files, so `git status` should stay clean.
+You should see both databases become healthy, all tests pass (62 on 25 December) and both checks say `Passed`. The generator rewrites the same files, so `git status` should stay clean.
 
 Database passwords are fixed when the databases are first created. Editing `.env` later does not change them.
 
@@ -134,12 +135,10 @@ Since 25 December, review feedback is in `docs/reviews/` instead of comments on 
 | [1](https://github.com/Likhit37/ClaimGraph/pull/1), setup check | Merged |
 | [16](https://github.com/Likhit37/ClaimGraph/pull/16), libraries | Merged |
 | [2](https://github.com/Likhit37/ClaimGraph/pull/2), database | Merged |
-| [3](https://github.com/Likhit37/ClaimGraph/pull/3), PDF parsing | Reviewed, nothing blocking. Waits for Likhit |
+| [3](https://github.com/Likhit37/ClaimGraph/pull/3), PDF parsing | Merged, with follow-ups |
 | [4](https://github.com/Likhit37/ClaimGraph/pull/4), search | Good, waiting for Stage 1. Now conflicts with `main` in `AI_USAGE.md` and `docs/STATUS.md` |
 
-**First:** your `AI_USAGE.md` note says a Gemini key got into a local commit. Delete that key in AI Studio and make a new one.
-
-**Then, in this order:**
+**In this order:**
 1. `git switch main`, `git pull`, `uv sync`.
 2. The Alembic migration, in a pull request of its own: `docs/reviews/2026-12-25-pr2-database.md`.
 3. The follow-ups for PDF parsing: `docs/reviews/2026-12-25-pr3-pdf.md`.

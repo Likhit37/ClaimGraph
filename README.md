@@ -2,7 +2,7 @@
 
 An advisory system for motor insurance claims, using synthetic data only. `SPEC.md` says what it will do, and `CONCEPTS.md` explains it for beginners. Joining the project? Start with `docs/PARTNER_GUIDE.md`.
 
-**Status:** there is no application yet. What works today is the data models (`app/schemas/`), the database table definitions (`app/db/`, no migration yet), their tests, the decision rules (`app/workflow/decide.py`), the local databases, a sample-data generator and a check that runs before each commit.
+**Status:** there is no application yet. What works today is the data models (`app/schemas/`), the database table definitions (`app/db/`, no migration yet), PDF reading and chunking (`app/retrieval/`), their tests, the decision rules (`app/workflow/decide.py`), the local databases, a sample-data generator and a check that runs before each commit.
 
 ## Set up the project
 

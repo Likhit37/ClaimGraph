@@ -37,14 +37,12 @@ Please check them. Each can be undone by reverting its pull request.
 4. **Did not merge pull request 4** although it passes: Stage 1 comes first, and Abhinav said the same.
 
 ## For you to do
-1. **Ask Abhinav to replace their Gemini key.** Their `AI_USAGE.md` entry in pull request 4 says a key got into a local commit and GitHub stopped the upload. No key was found on any pushed branch.
-2. Send them the message below.
-3. Optional: in GitHub, Settings, Branches, make the two checks required before merging. I did not change repository settings.
-4. Tell them their commits show a personal email address in this public repository. The partner guide explains the private one.
+1. Send Abhinav the message below.
+2. Optional: in GitHub, Settings, Branches, make the two checks required before merging. I did not change repository settings.
+3. Tell them their commits show a personal email address in this public repository. The partner guide explains the private one.
 
 ```
 I reviewed your PRs, please read the new comments. Start with PR 2.
-First: delete the Gemini key from your AI_USAGE note in AI Studio and make a new one.
 Then pull main and run: uv sync, and pre-commit install.
 docs/PARTNER_GUIDE.md is up to date.
 ```
