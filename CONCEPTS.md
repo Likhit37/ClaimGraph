@@ -126,9 +126,9 @@ A warning sign is called a **flag**. It means "look at this", never "this person
 | Branch protection | A lock on the main copy of the code | The partner's changes need approval before they go in. **Built** (GitHub repository settings, `main`) |
 | uv | A shopping list for the code's building blocks, with exact versions | Gives us both the same libraries. **Built** (`pyproject.toml`, `uv.lock`) |
 | Gemini | Google's AI model service, used on its free tier | Reads documents and makes embeddings. Planned |
-| SQLAlchemy and psycopg | A translator between Python and the database | Lets code save and read claims. The table descriptions and connection code are **built** (`app/db/`). Nothing creates the tables until the Alembic migration exists |
+| SQLAlchemy and psycopg | A translator between Python and the database | Lets code save and read claims. The table descriptions and connection code are **built** (`app/db/`). The Alembic migration creates the tables |
 | httpx | A messenger that sends requests over the internet | Will call Gemini. Installed; planned (`app/retrieval/`) |
-| Alembic | A change log for the database's shape | Applies each change in order, on every computer. Planned |
+| Alembic | A change log for the database's shape | Applies each change in order, on every computer. **Built** (`migrations/`) |
 | reportlab | A tool that writes PDF files from code | Makes the sample policies and claim forms. **Built** (`data/generator.py`) |
 | pypdf | A tool that reads text out of PDF files | Reads claim documents (`app/retrieval/`). Also lets tests confirm each fact is on the page we say. **Built** (`tests/test_generator.py`) |
 | Decision rules | A fixed checklist, applied in order, that turns the findings into approve, reject or ask a human | The same findings always give the same answer, and no AI decides. **Built** (`app/workflow/decide.py`) |
