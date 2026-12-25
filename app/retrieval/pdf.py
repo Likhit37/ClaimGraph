@@ -44,7 +44,10 @@ def extract_pages(pdf_bytes: bytes) -> list[PageText]:
     pages: list[PageText] = []
     reader = PdfReader(io.BytesIO(pdf_bytes))
     for number, page in enumerate(reader.pages, start=1):
-        cleaned = " ".join((page.extract_text() or "").split())
+        # PostgreSQL cannot store NUL characters or half characters.
+        raw = (page.extract_text() or "").replace("\x00", " ")
+        raw = raw.encode("utf-8", "replace").decode("utf-8")
+        cleaned = " ".join(raw.split())
         if cleaned:
             pages.append(PageText(page=number, text=cleaned))
     return pages
