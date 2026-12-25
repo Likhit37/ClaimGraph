@@ -2,7 +2,7 @@
 
 Everything you need to catch up and start working, assuming you have seen nothing so far. You do not need Claude Code. Use any editor, and any AI chat for help.
 
-Updated 24 December 2026, late evening. For the latest state, read `docs/STATUS.md`.
+Updated 25 December 2026. For the latest state, read `docs/STATUS.md`.
 
 ## 1. What we are building
 ClaimGraph is an assistant for motor insurance claims. It reads a claim and its policy, checks whether the damage is covered, looks for suspicious links between claims, and suggests **approve**, **reject** or **ask a human**. It never pays anyone. All data is made up.
@@ -23,9 +23,10 @@ Read in this order: `CONCEPTS.md` (plain-language ideas), `SPEC.md` (what to bui
 | Docker Compose with Postgres and Neo4j | Done |
 | Sample-data generator | Done, in `data/` |
 | Shared libraries | Done (your pull request 16) |
-| Database tables and migration | Yours. Started in pull request 2 |
+| Database tables | Done (your pull request 2) |
+| Database migration | Yours, next. Steps in `docs/reviews/2026-12-25-pr2-database.md` |
 | API with bearer token and `POST` routes | Yours. Not started |
-| PDF parsing and page-aware chunks | Yours. Started in pull request 3 |
+| PDF parsing and page-aware chunks | Yours. Pull request 3 is reviewed and waits for Likhit |
 | GitHub Actions for lint and tests | Done, in `.github/workflows/ci.yml` |
 
 Stage 1 is finished when a sample policy and claim can be stored and the GitHub checks pass. There is no runnable application yet.
@@ -53,6 +54,7 @@ Likhit decided these. Please read them and say if you disagree.
 | Path | What it holds |
 |---|---|
 | `app/schemas/` | The data models every step uses |
+| `app/db/` | The database tables and the connection to them |
 | `app/workflow/decide.py` | The rules that give approve, reject or review |
 | `.github/workflows/ci.yml`, `.gitleaks.toml` | The GitHub checks and our extra secret rule |
 | `data/generator.py`, `data/samples/` | Made-up claims, policies, PDFs and correct answers |
@@ -61,6 +63,7 @@ Likhit decided these. Please read them and say if you disagree.
 | `.env.example` | The settings you need, without real values |
 | `pyproject.toml`, `uv.lock` | Libraries and their exact versions |
 | `docs/journal/` | What was done each day |
+| `docs/reviews/` | Review feedback on your pull requests |
 | `AI_USAGE.md` | How AI was used |
 
 ## 6. Set up, once
@@ -100,7 +103,7 @@ uv run python -m data.generator
 pre-commit run --all-files
 docker compose stop
 ```
-You should see both databases become healthy, all tests pass (58 on 24 December) and both checks say `Passed`. The generator rewrites the same files, so `git status` should stay clean.
+You should see both databases become healthy, all tests pass (60 on 25 December) and both checks say `Passed`. The generator rewrites the same files, so `git status` should stay clean.
 
 Database passwords are fixed when the databases are first created. Editing `.env` later does not change them.
 
@@ -123,31 +126,25 @@ Two rules to know:
 ## 9. The sample data
 Five claims, one per case: covered, excluded, expired policy, missing amount and conflicting amounts. Each has a three-page policy PDF and a claim form, and all but the missing-amount one have a repair estimate. Use them to test your PDF parsing and `POST` routes.
 
-## 10. Your open pull requests
-Read the newest review on each. It has the exact changes.
+## 10. Your pull requests and what to do next
+Since 25 December, review feedback is in `docs/reviews/` instead of comments on GitHub.
 
-| Pull request | State | Main changes |
-|---|---|---|
-| [1](https://github.com/Likhit37/ClaimGraph/pull/1), setup check | Merged | Nothing to do |
-| [16](https://github.com/Likhit37/ClaimGraph/pull/16), libraries | Merged | Nothing to do |
-| [2](https://github.com/Likhit37/ClaimGraph/pull/2), database | Changes requested | Remove the pasted-twice code, no default password, add Alembic |
-| [3](https://github.com/Likhit37/ClaimGraph/pull/3), PDF parsing | Changes needed | Switch to `pypdf`, do not cut words |
-| [4](https://github.com/Likhit37/ClaimGraph/pull/4), search | Good, waiting for Stage 1 | Batches of 100, retry server errors |
+| Pull request | State |
+|---|---|
+| [1](https://github.com/Likhit37/ClaimGraph/pull/1), setup check | Merged |
+| [16](https://github.com/Likhit37/ClaimGraph/pull/16), libraries | Merged |
+| [2](https://github.com/Likhit37/ClaimGraph/pull/2), database | Merged |
+| [3](https://github.com/Likhit37/ClaimGraph/pull/3), PDF parsing | Reviewed, nothing blocking. Waits for Likhit |
+| [4](https://github.com/Likhit37/ClaimGraph/pull/4), search | Good, waiting for Stage 1. Now conflicts with `main` in `AI_USAGE.md` and `docs/STATUS.md` |
 
 **First:** your `AI_USAGE.md` note says a Gemini key got into a local commit. Delete that key in AI Studio and make a new one.
 
 **Then, in this order:**
-1. Update pull request 2:
-   ```
-   git fetch origin
-   git switch feat/task-5-db-schema
-   git merge origin/main
-   uv sync
-   ```
-   Make the changes, then add the Alembic migration in a pull request of its own.
-2. Pull request 3.
-3. The API.
-4. Pull request 4, when Stage 1 is finished.
+1. `git switch main`, `git pull`, `uv sync`.
+2. The Alembic migration, in a pull request of its own: `docs/reviews/2026-12-25-pr2-database.md`.
+3. The follow-ups for PDF parsing: `docs/reviews/2026-12-25-pr3-pdf.md`.
+4. The API. Both review files list what to watch out for.
+5. Pull request 4, when Stage 1 is finished. It also needs batches of 100 and retries on server errors.
 
 ## 11. To agree with Likhit
 - The choices in section 3 and the models in section 8.
