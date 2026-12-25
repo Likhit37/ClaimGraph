@@ -1,0 +1,13 @@
+title = "ClaimGraph secret rules"
+
+# Keep every built-in gitleaks rule and add ours.
+[extend]
+useDefault = true
+
+# Google's newer AI Studio keys start with "AQ.". The built-in rules only catch
+# one when a word like "key" sits next to it, not when it is pasted into notes.
+[[rules]]
+id = "google-ai-studio-key"
+description = "Google AI Studio API key (AQ. format)"
+regex = '''\bAQ\.[A-Za-z0-9_-]{30,}'''
+keywords = ["aq."]
