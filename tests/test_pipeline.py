@@ -5,6 +5,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from langgraph.errors import GraphBubbleUp
 from langsmith import utils
 
 from app.schemas.models import ClaimFacts, CoverageResult
@@ -106,3 +107,49 @@ def test_a_run_sends_nothing_to_the_tracing_service(monkeypatch):
         utils.get_env_var.cache_clear()
 
     assert tracing == [False]
+
+
+def noted(state):
+    return {"problems": ["Something is wrong."]}
+
+
+def test_a_later_failure_keeps_earlier_problems():
+    reasons = run(validate=noted, coverage=broken)["decision"].reasons
+
+    assert "Something is wrong." in reasons
+    assert "The coverage step failed." in reasons
+
+
+def test_a_step_cannot_remove_an_earlier_problem():
+    result = run(validate=noted, coverage=lambda state: {"coverage": None, "problems": []})
+
+    assert result["decision"].recommendation == "review"
+    assert "Something is wrong." in result["decision"].reasons
+
+
+@pytest.mark.parametrize("answer", ["text", ["list"], {"problems": None}])
+def test_a_step_that_answers_nonsense_counts_as_failed(answer):
+    result = run(validate=lambda state: answer)
+
+    assert result["decision"].recommendation == "review"
+    assert "The validate step failed." in result["decision"].reasons
+
+
+def test_the_log_leaves_out_the_error_message(caplog):
+    private = "words from a claim document"
+
+    def extract(state):
+        raise ValueError(private)
+
+    run(extract=extract)
+
+    assert "ValueError" in caplog.text
+    assert private not in caplog.text
+
+
+def test_a_langgraph_pause_is_not_treated_as_a_failure():
+    def pause(state):
+        raise GraphBubbleUp
+
+    with pytest.raises(GraphBubbleUp):
+        pipeline._guarded("extract", pause, {})({"claim_id": "CLM-1", "problems": []})

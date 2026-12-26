@@ -8,9 +8,11 @@ person (decision rule 1).
 """
 
 import logging
+import traceback
 from collections.abc import Callable
 from typing import Any
 
+from langgraph.errors import GraphBubbleUp
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langsmith import tracing_context
@@ -68,13 +70,28 @@ def run_claim(pipeline: CompiledStateGraph, *, claim_id: str, run_id: str) -> Cl
 
 
 def _guarded(name: str, step: Step, when_failed: dict[str, None]) -> Step:
+    """Run a step so that it can add problems but never remove or crash on one."""
+
     def run(state: ClaimState) -> dict[str, Any]:
+        earlier = list(state["problems"])
         try:
-            return step(state)
-        except Exception:
-            log.exception("The %s step failed for claim %s", name, state["claim_id"])
-            problems = [*state["problems"], f"The {name} step failed."]
-            return {**when_failed, "problems": problems}
+            update = step(state) or {}
+            problems = [*earlier, *update.get("problems", [])]
+        except GraphBubbleUp:
+            raise  # LangGraph's way of pausing a run, not a failure
+        except Exception as error:  # noqa: BLE001
+            # The error's message is left out because it can hold claim text.
+            where = "".join(traceback.format_tb(error.__traceback__))
+            log.error(
+                "The %s step failed for claim %s: %s\n%s",
+                name,
+                state["claim_id"],
+                type(error).__name__,
+                where,
+            )
+            update = when_failed
+            problems = [*earlier, f"The {name} step failed."]
+        return {**update, "problems": list(dict.fromkeys(problems))}
 
     return run
 
