@@ -17,7 +17,7 @@ Last updated: 2026-12-26
 ## Next
 1. Partner: finish pull request 33, which also fixes M11 (a policy that ends before it starts is rejected, not reviewed)
 2. Stage 2: workflow steps, the run routes, the scoring script
-3. Likhit: join the steps into one pipeline, after pull request 33
+3. Likhit: join the steps into one pipeline, after pull request 33 (two things to do with it: `docs/decisions/2026-12-26-langgraph.md`)
 
 The API runs locally. Nothing assesses a claim yet.
 The partner works without Claude Code. Stage 0 is Likhit's. Stage 1 is done together. In later stages, each item goes to the owner above.
