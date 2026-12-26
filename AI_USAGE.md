@@ -148,6 +148,12 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **We decided:** pass the unmerged steps in, and say on every decision that links were not checked
 - **Mistakes and how they were caught:** none found
 
+## 2026-12-26 · Likhit · Re-reviews of pull requests 39 and 44
+- **Tool:** Claude Code, with one AI reviewer for each pull request
+- **AI did:** ran the tests and attack tests, ran real servers with a fake embedding service, tried both merges
+- **We decided:** notes only, no comments on GitHub
+- **Mistakes and how they were caught:** a reviewer expected a failing test to break `main` on GitHub too; its log showed it passes on Linux and fails only on Windows
+
 ## 2026-12-26 · Abhinav · Stage 2 run routes (`feat/task-13-run-routes`)
 - **Tool:** Gemini (Antigravity)
 - **AI did:** branched off `origin/main` (`cf213ec`) after PR #51 merged `app/workflow/pipeline.py`; added `app/api/runs.py` (`POST /claims/{claim_id}/runs` returning `202` and `GET /runs/{run_id}` matching `SPEC.md` §8), mounted the router in `app/api/main.py` with two lines, and wrote offline tests in `tests/test_runs_api.py` covering auth, `503` when steps are unwired, `400`/`404`/`409`, fresh background DB session isolation, `approve` -> `completed`, step failure -> `awaiting_review`, and factory crash -> `failed` with error-type-only logging
