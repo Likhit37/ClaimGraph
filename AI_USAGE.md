@@ -147,3 +147,9 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** wrote the pipeline and its tests, and tried it with pull request 33's steps and a fake model on the 10 test claims (10 of 10 as expected)
 - **We decided:** pass the unmerged steps in, and say on every decision that links were not checked
 - **Mistakes and how they were caught:** none found
+
+## 2026-12-26 · Abhinav · DB & search hardening (`fix/db-and-search-hardening`)
+- **Tool:** Gemini (Antigravity)
+- **AI did:** branched off `origin/main` (`cf213ec`); set `hide_parameters=True` in `app/db/session.py` so PII never leaks into SQLAlchemy error logs; added `_sanitize_fts_query` in `app/retrieval/search.py` to strip NUL/lone surrogates, drop >128-byte tokens, and cap full-text queries at `MAX_FTS_QUERY_CHARS = 2_000` (defect D9); added unit tests in `tests/test_search.py`
+- **We decided:** keep this small hardening PR separate from `app/api/main.py` so it has zero conflicts with open PRs #39, #44, #33, and Task 13
+- **Mistakes and how they were caught:** a single >2,046-byte word can still overflow Postgres `tsquery` even under a character cap; guarded with `MAX_FTS_TERM_BYTES = 128`
