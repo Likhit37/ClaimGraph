@@ -9,14 +9,14 @@ Last updated: 2026-12-26
 ## In progress
 **Likhit:** review the partner's next pull requests
 
-**Partner:** fix the freeze in pull request 32 (API, the last Stage 1 item). Pull requests 4 and 33 are drafts and wait for Stage 1
+**Partner:** Stage 1 API review fixes (PR #32); PR #4 (search) ready in draft; Task 10 (extract, validate, coverage) in draft
 
 ## Blocked
 - Nothing
 
 ## Next
-1. Partner: the API fix. Then merge 32, and Stage 1 is done
-2. Stage 2: embeddings, workflow, first 10 test claims
+1. Merge PR #32 to complete Stage 1
+2. Stage 2: merge PR #4 (search), then workflow nodes, run routes, and first 10 test claims
 
 There is no runnable application yet.
 The partner works without Claude Code. Stage 0 is Likhit's. Stage 1 is done together. In later stages, each item goes to the owner above.
