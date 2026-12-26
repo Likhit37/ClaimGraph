@@ -2,7 +2,7 @@
 
 An advisory system for motor insurance claims, using synthetic data only. `SPEC.md` says what it will do, and `CONCEPTS.md` explains it for beginners. Joining the project? Start with `docs/PARTNER_GUIDE.md`.
 
-**Status:** there is no application yet. What works today is the data models (`app/schemas/`), the database table definitions and the migration that creates them (`app/db/`, `migrations/`), PDF reading and chunking (`app/retrieval/`), their tests, the decision rules (`app/workflow/decide.py`), the local databases, a sample-data generator and a check that runs before each commit.
+**Status:** Stage 1 is done: the API stores claimants, policies and claims with their documents (`app/api/`). Nothing assesses a claim yet. Also working are the data models (`app/schemas/`), the database table definitions and the migration that creates them (`app/db/`, `migrations/`), PDF reading and chunking (`app/retrieval/`), their tests, the decision rules (`app/workflow/decide.py`), the local databases, a sample-data generator and a check that runs before each commit.
 
 ## Set up the project
 
@@ -81,7 +81,7 @@ The first runs the tests. The second runs `ruff` on all Python files; `gitleaks`
 
 ## Run the API
 
-With the databases running and migrations applied:
+With the databases running and migrations applied, and `API_BEARER_TOKEN` in `.env` set to a value of your own:
 
 ```
 uv run --env-file .env uvicorn app.api.main:app --reload
