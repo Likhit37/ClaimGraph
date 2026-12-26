@@ -172,3 +172,20 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** branched off `origin/main` (`cf213ec`); set `hide_parameters=True` in `app/db/session.py` so PII never leaks into SQLAlchemy error logs; added `_sanitize_fts_query` in `app/retrieval/search.py` to strip NUL/lone surrogates, drop >128-byte tokens, and cap full-text queries at `MAX_FTS_QUERY_CHARS = 2_000` (defect D9); added unit tests in `tests/test_search.py`
 - **We decided:** keep this small hardening PR separate from `app/api/main.py` so it has zero conflicts with open PRs #39, #44, #33, and Task 13
 - **Mistakes and how they were caught:** a single >2,046-byte word can still overflow Postgres `tsquery` even under a character cap; guarded with `MAX_FTS_TERM_BYTES = 128`
+
+## 2026-12-26 - feat/embed-on-upload (Abhinav)
+- **Tool:** Gemini
+- **Scope:** Wired chunk embedding into `_parse_and_store_pdf` in `app/api/main.py` via a `get_embedder` FastAPI dependency (`GeminiEmbedder` when `GEMINI_API_KEY` and `GEMINI_EMBEDDING_MODEL` are set, `None` otherwise) with `502` + DB rollback on embedding failures, plus offline unit tests in `tests/test_embed_on_upload.py`.
+- **Verification:** `uv run pytest` and `uvx pre-commit run --all-files` passed.
+
+## 2026-12-26 · Abhinav · PR #44 review fixes (`feat/embed-on-upload`)
+- **Tool:** Gemini (Antigravity)
+- **AI did:** merged `origin/main` (`ce80231`) keeping every `AI_USAGE.md` entry; replaced raw exception text in `502` replies with a fixed message logging only error type and HTTP status code; split upload handling so all PDFs are parsed and embedded before the first DB write (and bad later files do not spend embedding calls on earlier ones); added a FastAPI lifespan startup warning when `GEMINI_API_KEY` or `GEMINI_EMBEDDING_MODEL` is missing; expanded `tests/test_embed_on_upload.py` and updated parse-failure assertions in `tests/test_api_hardening.py`
+- **We decided:** never include upstream error text, URLs, or keys in `502` replies or logs; parse all files before embedding and embed all files before DB writes; leave PR #39 test-stub updates until after PR #39 merges into `main`
+- **Mistakes and how they were caught:** raw embedding exceptions in the `502` body could leak the service URL, model name, or a malformed API key, and DB connections were held during embedding calls; caught in Likhit's review (`docs/reviews/2026-12-26-pr44-embed-on-upload.md`)
+
+## 2026-12-26 · Abhinav · PR #44 second-review fixes (`feat/embed-on-upload`)
+- **Tool:** Gemini (Antigravity)
+- **AI did:** merged `origin/main` (`91becd7`) keeping every `AI_USAGE.md` entry; added DB precondition checks (duplicate ID and missing holder/policy/claimant) after parsing and before embedding followed by `db.rollback()` so no read transaction stays open during embedding; treated `GEMINI_EMBEDDING_MODEL="models/"` as unconfigured; updated fake sessions in `tests/test_api.py`, `tests/test_api_hardening.py`, and `tests/test_embed_on_upload.py` and added duplicate/missing-parent tests verifying zero embedding calls
+- **We decided:** keep the existing `IntegrityError` -> `409` fallback for concurrent racing uploads alongside the pre-embedding checks, and follow the new merge order (PR #44 before PR #39)
+- **Mistakes and how they were caught:** moving embedding before DB writes caused duplicate uploads and missing foreign keys to spend embedding calls before returning `409`, and `GEMINI_EMBEDDING_MODEL="models/"` slipped past startup checks; caught in Likhit's second review (`docs/reviews/2026-12-26-pr44-second.md`)
