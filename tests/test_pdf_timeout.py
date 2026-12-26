@@ -1,19 +1,33 @@
-"""Tests for subprocess-isolated PDF parsing with wall-clock timeout."""
+"""Tests for persistent subprocess PDF parsing with timeout and concurrency safety."""
 
+import io
+import multiprocessing
+import os
+import threading
 import time
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from multiprocessing.connection import Connection
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from reportlab.lib.pdfencrypt import StandardEncryption
+from reportlab.pdfgen import canvas
 
 from app.api import main as api_main
+from app.db.models import Document
 from app.db.session import get_db
+from app.retrieval import pdf as pdf_mod
 from app.retrieval.pdf import (
+    PDFCharLimitError,
+    PDFContentError,
     PDFPageLimitError,
+    PDFParserUnavailableError,
     PDFParseTimeoutError,
+    PDFPasswordProtectedError,
     parse_pdf_bytes_with_timeout,
+    shutdown_pdf_pool,
 )
 
 
@@ -54,6 +68,16 @@ def _minimal_pdf_bytes(text: str = "Subprocess parse test.") -> bytes:
     return bytes(out)
 
 
+def _encrypted_pdf_bytes() -> bytes:
+    buf = io.BytesIO()
+    enc = StandardEncryption("open-me", ownerPassword="owner", canPrint=1)
+    c = canvas.Canvas(buf, encrypt=enc)
+    c.drawString(72, 720, "Secret")
+    c.showPage()
+    c.save()
+    return buf.getvalue()
+
+
 def _slow_worker(
     _pdf_bytes: bytes,
     _filename: str,
@@ -66,27 +90,156 @@ def _slow_worker(
     conn.close()
 
 
-def test_parse_pdf_bytes_with_timeout_happy_path() -> None:
+def _fake_parent_spawning_child(pid_conn: Connection) -> None:
+    ctx = multiprocessing.get_context("spawn")
+    conn, child_conn = ctx.Pipe(duplex=True)
+    guard_child, guard_parent = ctx.Pipe(duplex=False)
+    child = ctx.Process(
+        target=pdf_mod._pdf_pool_worker_main,
+        args=(child_conn, guard_child),
+        daemon=False,
+    )
+    child.start()
+    pid_conn.send(child.pid)
+    # Keep pipes open until this parent process is forcibly killed.
+    assert conn is not None and guard_parent is not None
+    time.sleep(30.0)
+
+
+class _TrackingDB:
+    def __init__(self) -> None:
+        self.events: list[str] = []
+        self.added: list[Any] = []
+        self.committed = 0
+        self.rolled_back = 0
+        self.flushed = 0
+        self._next_doc_id = 1
+
+    def add(self, obj: Any) -> None:
+        self.events.append("add")
+        self.added.append(obj)
+
+    def flush(self) -> None:
+        self.events.append("flush")
+        self.flushed += 1
+        for obj in self.added:
+            if isinstance(obj, Document) and obj.id is None:
+                obj.id = self._next_doc_id
+                self._next_doc_id += 1
+
+    def commit(self) -> None:
+        self.events.append("commit")
+        self.committed += 1
+
+    def rollback(self) -> None:
+        self.events.append("rollback")
+        self.rolled_back += 1
+
+
+def _policy_form(**overrides: str) -> dict[str, str]:
+    base = {
+        "id": "P1",
+        "holder_id": "C1",
+        "vehicle_reg": "TS09AB1234",
+        "start_date": "2026-01-01",
+        "end_date": "2026-12-31",
+        "coverage_limit": "50000",
+        "deductible": "1000",
+    }
+    return {**base, **overrides}
+
+
+def _claim_form(**overrides: str) -> dict[str, str]:
+    base = {"id": "CL1", "policy_id": "P1", "claimant_id": "C1"}
+    return {**base, **overrides}
+
+
+@pytest.fixture(autouse=True)
+def _cleanup_pool_after_module() -> Iterator[None]:
+    yield
+    shutdown_pdf_pool()
+
+
+def test_parse_pdf_bytes_with_timeout_happy_path_and_pool_reuse() -> None:
+    pdf = _minimal_pdf_bytes()
     total_pages, parsed = parse_pdf_bytes_with_timeout(
-        _minimal_pdf_bytes(),
+        pdf,
         filename="sample.pdf",
         timeout_seconds=10.0,
         max_pages=10,
+        max_chars=1000,
     )
     assert total_pages == 1
     assert parsed.filename == "sample.pdf"
     assert len(parsed.pages) == 1
     assert "Subprocess parse test." in parsed.pages[0].text
 
+    pool = pdf_mod._PDFWorkerPool(max_workers=1)
+    try:
+        pool.parse(
+            pdf,
+            "first.pdf",
+            timeout_seconds=10.0,
+            max_pages=10,
+            max_chars=1000,
+            chunk_size=800,
+            chunk_overlap=150,
+        )
+        first_pid = pool._idle[0].pid
+        start = time.perf_counter()
+        pool.parse(
+            pdf,
+            "second.pdf",
+            timeout_seconds=10.0,
+            max_pages=10,
+            max_chars=1000,
+            chunk_size=800,
+            chunk_overlap=150,
+        )
+        elapsed = time.perf_counter() - start
+        second_pid = pool._idle[0].pid
+        assert first_pid == second_pid
+        assert elapsed < 0.25
+    finally:
+        pool.shutdown()
 
-def test_parse_pdf_bytes_with_timeout_enforces_page_limit() -> None:
+
+def test_parse_pdf_bytes_with_timeout_enforces_page_and_char_limits() -> None:
+    pdf = _minimal_pdf_bytes("A" * 25)
     with pytest.raises(PDFPageLimitError, match="exceeds 0 pages"):
         parse_pdf_bytes_with_timeout(
-            _minimal_pdf_bytes(),
+            pdf,
             filename="sample.pdf",
             timeout_seconds=10.0,
             max_pages=0,
         )
+    with pytest.raises(PDFCharLimitError, match="exceeds 10 characters"):
+        parse_pdf_bytes_with_timeout(
+            pdf,
+            filename="sample.pdf",
+            timeout_seconds=10.0,
+            max_pages=10,
+            max_chars=10,
+        )
+
+
+def test_encrypted_and_corrupt_pdfs_do_not_leak_library_class_names() -> None:
+    with pytest.raises(PDFPasswordProtectedError, match="password-protected") as enc_info:
+        parse_pdf_bytes_with_timeout(
+            _encrypted_pdf_bytes(),
+            filename="locked.pdf",
+            timeout_seconds=10.0,
+        )
+    assert "FileNotDecryptedError" not in str(enc_info.value)
+
+    with pytest.raises(PDFContentError, match="Could not parse PDF 'broken.pdf'") as bad_info:
+        parse_pdf_bytes_with_timeout(
+            b"not a pdf",
+            filename="broken.pdf",
+            timeout_seconds=10.0,
+        )
+    assert "PdfStreamError" not in str(bad_info.value)
+    assert "PdfReadError" not in str(bad_info.value)
 
 
 def test_parse_pdf_bytes_with_timeout_kills_slow_worker() -> None:
@@ -99,35 +252,49 @@ def test_parse_pdf_bytes_with_timeout_kills_slow_worker() -> None:
         )
 
 
-def test_api_returns_408_and_rolls_back_on_parse_timeout(
+def test_child_worker_exits_when_parent_process_is_killed() -> None:
+    ctx = multiprocessing.get_context("spawn")
+    parent_conn, child_conn = ctx.Pipe(duplex=False)
+    fake_parent = ctx.Process(target=_fake_parent_spawning_child, args=(child_conn,))
+    fake_parent.start()
+    child_conn.close()
+    try:
+        assert parent_conn.poll(10.0)
+        grandchild_pid = parent_conn.recv()
+        fake_parent.kill()
+        fake_parent.join(timeout=5.0)
+
+        # Wait up to 3s for the watchdog thread to terminate the grandchild.
+        deadline = time.monotonic() + 3.0
+        alive = True
+        while time.monotonic() < deadline:
+            try:
+                os.kill(grandchild_pid, 0)
+            except OSError:
+                alive = False
+                break
+            time.sleep(0.05)
+        assert not alive, f"worker process {grandchild_pid} stayed alive after parent kill"
+    finally:
+        parent_conn.close()
+        if fake_parent.is_alive():
+            fake_parent.kill()
+            fake_parent.join(timeout=5.0)
+
+
+def test_api_returns_400_and_skips_db_on_parse_timeout(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    class _FakeDB:
-        def __init__(self) -> None:
-            self.committed = 0
-            self.rolled_back = 0
-
-        def add(self, _obj: Any) -> None:
-            pass
-
-        def flush(self) -> None:
-            pass
-
-        def commit(self) -> None:
-            self.committed += 1
-
-        def rollback(self) -> None:
-            self.rolled_back += 1
-
-    db = _FakeDB()
+    db = _TrackingDB()
     monkeypatch.setenv("API_BEARER_TOKEN", "test-token")
 
     def _boom(*_args: Any, **_kwargs: Any) -> Any:
+        db.events.append("parse")
         raise PDFParseTimeoutError("PDF 'slow.pdf' exceeded the 15s parse time limit.")
 
     monkeypatch.setattr(api_main, "parse_pdf_bytes_with_timeout", _boom)
 
-    def _override_db() -> Iterator[_FakeDB]:
+    def _override_db() -> Iterator[_TrackingDB]:
         yield db
 
     api_main.app.dependency_overrides[get_db] = _override_db
@@ -136,20 +303,173 @@ def test_api_returns_408_and_rolls_back_on_parse_timeout(
         res = client.post(
             "/policies",
             headers={"Authorization": "Bearer test-token"},
-            data={
-                "id": "P1",
-                "holder_id": "C1",
-                "vehicle_reg": "TS09AB1234",
-                "start_date": "2026-01-01",
-                "end_date": "2026-12-31",
-                "coverage_limit": "50000",
-                "deductible": "1000",
-            },
+            data=_policy_form(),
             files={"file": ("slow.pdf", b"%PDF-1.4", "application/pdf")},
         )
     finally:
         api_main.app.dependency_overrides.clear()
 
-    assert res.status_code == 408
+    assert res.status_code == 400
+    assert db.events == ["parse"]
+    assert db.flushed == 0
     assert db.committed == 0
-    assert db.rolled_back == 1
+
+
+def test_api_parses_before_first_db_statement(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db = _TrackingDB()
+    monkeypatch.setenv("API_BEARER_TOKEN", "test-token")
+    real_parse = pdf_mod.parse_pdf_bytes_with_timeout
+
+    def _wrapped_parse(*args: Any, **kwargs: Any) -> Any:
+        db.events.append("parse")
+        return real_parse(*args, **kwargs)
+
+    monkeypatch.setattr(api_main, "parse_pdf_bytes_with_timeout", _wrapped_parse)
+
+    def _override_db() -> Iterator[_TrackingDB]:
+        yield db
+
+    api_main.app.dependency_overrides[get_db] = _override_db
+    try:
+        client = TestClient(api_main.app)
+        res = client.post(
+            "/claims",
+            headers={"Authorization": "Bearer test-token"},
+            data=_claim_form(),
+            files=[("files", ("claim.pdf", _minimal_pdf_bytes(), "application/pdf"))],
+        )
+    finally:
+        api_main.app.dependency_overrides.clear()
+
+    assert res.status_code == 201
+    assert db.events[0] == "parse"
+    assert db.events.index("parse") < db.events.index("add")
+
+
+def test_api_returns_503_on_parser_crash_or_unavailable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db = _TrackingDB()
+    monkeypatch.setenv("API_BEARER_TOKEN", "test-token")
+
+    def _unavailable(*_args: Any, **_kwargs: Any) -> Any:
+        raise PDFParserUnavailableError("spawn failed: secret internal detail")
+
+    monkeypatch.setattr(api_main, "parse_pdf_bytes_with_timeout", _unavailable)
+
+    def _override_db() -> Iterator[_TrackingDB]:
+        yield db
+
+    api_main.app.dependency_overrides[get_db] = _override_db
+    try:
+        client = TestClient(api_main.app)
+        res = client.post(
+            "/policies",
+            headers={"Authorization": "Bearer test-token"},
+            data=_policy_form(),
+            files={"file": ("ok.pdf", _minimal_pdf_bytes(), "application/pdf")},
+        )
+    finally:
+        api_main.app.dependency_overrides.clear()
+
+    assert res.status_code == 503
+    assert "secret internal detail" not in res.text
+    assert res.json()["detail"] == "PDF parsing is temporarily unavailable. Please try again."
+    assert db.flushed == 0
+
+
+def test_claim_limits_file_count_and_shares_one_deadline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db = _TrackingDB()
+    monkeypatch.setenv("API_BEARER_TOKEN", "test-token")
+    monkeypatch.setattr(api_main, "MAX_CLAIM_FILES", 2)
+    monkeypatch.setattr(api_main, "PDF_PARSE_TIMEOUT_SECONDS", 1.0)
+    seen_timeouts: list[float] = []
+    real_parse = pdf_mod.parse_pdf_bytes_with_timeout
+
+    def _slow_parse(*args: Any, **kwargs: Any) -> Any:
+        seen_timeouts.append(kwargs["timeout_seconds"])
+        time.sleep(0.25)
+        return real_parse(*args, **kwargs)
+
+    monkeypatch.setattr(api_main, "parse_pdf_bytes_with_timeout", _slow_parse)
+
+    def _override_db() -> Iterator[_TrackingDB]:
+        yield db
+
+    api_main.app.dependency_overrides[get_db] = _override_db
+    try:
+        client = TestClient(api_main.app)
+        pdf = ("a.pdf", _minimal_pdf_bytes(), "application/pdf")
+        too_many = client.post(
+            "/claims",
+            headers={"Authorization": "Bearer test-token"},
+            data=_claim_form(),
+            files=[("files", pdf), ("files", pdf), ("files", pdf)],
+        )
+        assert too_many.status_code == 400
+        assert seen_timeouts == []
+
+        ok = client.post(
+            "/claims",
+            headers={"Authorization": "Bearer test-token"},
+            data=_claim_form(id="CL2"),
+            files=[("files", pdf), ("files", pdf)],
+        )
+        assert ok.status_code == 201
+        assert len(seen_timeouts) == 2
+        assert seen_timeouts[1] < seen_timeouts[0]
+    finally:
+        api_main.app.dependency_overrides.clear()
+
+
+def test_hundred_concurrent_claims_all_succeed_without_holding_db_during_parse(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("API_BEARER_TOKEN", "test-token")
+    pdf = _minimal_pdf_bytes("Concurrent claim test.")
+    active_db_ops = 0
+    max_db_ops = 0
+    lock = threading.Lock()
+
+    class _BoundedDB(_TrackingDB):
+        def flush(self) -> None:
+            nonlocal active_db_ops, max_db_ops
+            with lock:
+                active_db_ops += 1
+                max_db_ops = max(max_db_ops, active_db_ops)
+            try:
+                super().flush()
+            finally:
+                with lock:
+                    active_db_ops -= 1
+
+    def _override_db() -> Iterator[_BoundedDB]:
+        yield _BoundedDB()
+
+    api_main.app.dependency_overrides[get_db] = _override_db
+    try:
+        client = TestClient(api_main.app)
+
+        def _send(idx: int) -> int:
+            res = client.post(
+                "/claims",
+                headers={"Authorization": "Bearer test-token"},
+                data=_claim_form(id=f"CL-{idx}"),
+                files=[("files", ("claim.pdf", pdf, "application/pdf"))],
+            )
+            return res.status_code
+
+        start = time.perf_counter()
+        with ThreadPoolExecutor(max_workers=100) as executor:
+            codes = list(executor.map(_send, range(100)))
+        elapsed = time.perf_counter() - start
+    finally:
+        api_main.app.dependency_overrides.clear()
+
+    assert codes == [201] * 100
+    assert max_db_ops <= 15
+    assert elapsed < 15.0

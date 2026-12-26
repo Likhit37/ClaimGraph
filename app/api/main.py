@@ -1,3 +1,5 @@
+import logging
+import time
 from datetime import date
 from decimal import Decimal
 from typing import Annotated
@@ -12,16 +14,24 @@ from app.db.models import Chunk, Claim, Claimant, Document, Policy
 from app.db.session import get_db
 from app.retrieval.pdf import (
     DEFAULT_PARSE_TIMEOUT_SECONDS,
+    ParsedDocument,
+    PDFCharLimitError,
+    PDFContentError,
     PDFPageLimitError,
+    PDFParserUnavailableError,
     PDFParseTimeoutError,
+    PDFPasswordProtectedError,
     parse_pdf_bytes_with_timeout,
 )
+
+logger = logging.getLogger(__name__)
 
 app = FastAPI(title="ClaimGraph API", version="0.1.0")
 
 MAX_PDF_BYTES = 10 * 1024 * 1024
 MAX_PDF_PAGES = 100
 MAX_PDF_CHARS = 500_000
+MAX_CLAIM_FILES = 20
 PDF_PARSE_TIMEOUT_SECONDS = DEFAULT_PARSE_TIMEOUT_SECONDS
 
 
@@ -87,13 +97,11 @@ def _sanitize_text(text: str) -> str:
     return cleaned.encode("utf-8", "replace").decode("utf-8")
 
 
-def _parse_and_store_pdf(
-    db: Session,
+def _parse_pdf_upload(
     upload: UploadFile,
     *,
-    policy_id: str | None = None,
-    claim_id: str | None = None,
-) -> DocumentSummary:
+    timeout_seconds: float | None = None,
+) -> tuple[int, ParsedDocument]:
     pdf_bytes = upload.file.read()
     filename = upload.filename or "document.pdf"
     if len(pdf_bytes) > MAX_PDF_BYTES:
@@ -101,27 +109,46 @@ def _parse_and_store_pdf(
             status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail=f"PDF '{filename}' exceeds the 10 MB limit.",
         )
+    limit = PDF_PARSE_TIMEOUT_SECONDS if timeout_seconds is None else timeout_seconds
+    if limit <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"PDF '{filename}' exceeded the {PDF_PARSE_TIMEOUT_SECONDS:g}s parse time limit.",
+        )
     try:
         total_pages, parsed = parse_pdf_bytes_with_timeout(
             pdf_bytes,
             filename=filename,
-            timeout_seconds=PDF_PARSE_TIMEOUT_SECONDS,
+            timeout_seconds=limit,
             max_pages=MAX_PDF_PAGES,
+            max_chars=MAX_PDF_CHARS,
         )
     except PDFParseTimeoutError as exc:
         raise HTTPException(
-            status_code=status.HTTP_408_REQUEST_TIMEOUT,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
         ) from exc
-    except PDFPageLimitError as exc:
+    except (PDFPageLimitError, PDFCharLimitError, PDFPasswordProtectedError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+    except PDFParserUnavailableError as exc:
+        logger.error("PDF parser unavailable for %r: %s", filename, exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="PDF parsing is temporarily unavailable. Please try again.",
+        ) from exc
+    except PDFContentError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
         ) from exc
     except Exception as exc:
+        logger.exception("Unexpected error parsing PDF %r", filename)
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Could not parse PDF '{filename}': {exc}",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="PDF parsing is temporarily unavailable. Please try again.",
         ) from exc
 
     if not parsed.pages:
@@ -134,7 +161,17 @@ def _parse_and_store_pdf(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"PDF '{filename}' exceeds {MAX_PDF_CHARS} characters.",
         )
+    return total_pages, parsed
 
+
+def _store_parsed_document(
+    db: Session,
+    total_pages: int,
+    parsed: ParsedDocument,
+    *,
+    policy_id: str | None = None,
+    claim_id: str | None = None,
+) -> DocumentSummary:
     doc = Document(
         policy_id=policy_id,
         claim_id=claim_id,
@@ -224,6 +261,9 @@ def create_policy(
     file: Annotated[UploadFile, File()],
     db: Annotated[Session, Depends(get_db)],
 ) -> PolicyResponse:
+    # Parse before touching the DB so no connection is held while waiting or parsing.
+    total_pages, parsed_doc = _parse_pdf_upload(file)
+
     policy = Policy(
         id=id,
         holder_id=holder_id,
@@ -236,7 +276,9 @@ def create_policy(
     db.add(policy)
     try:
         db.flush()
-        doc_summary = _parse_and_store_pdf(db, file, policy_id=policy.id)
+        doc_summary = _store_parsed_document(
+            db, total_pages, parsed_doc, policy_id=policy.id
+        )
         db.commit()
     except HTTPException:
         db.rollback()
@@ -277,6 +319,24 @@ def create_claim(
     claimed_amount: Annotated[Decimal | None, Form()] = None,
     description: Annotated[str | None, Form()] = None,
 ) -> ClaimResponse:
+    if not files:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="At least one PDF file is required.",
+        )
+    if len(files) > MAX_CLAIM_FILES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"A claim may include at most {MAX_CLAIM_FILES} PDF files.",
+        )
+
+    # Parse all files under one wall-clock budget before touching the DB.
+    deadline = time.monotonic() + PDF_PARSE_TIMEOUT_SECONDS
+    parsed_docs: list[tuple[int, ParsedDocument]] = []
+    for upload in files:
+        remaining = deadline - time.monotonic()
+        parsed_docs.append(_parse_pdf_upload(upload, timeout_seconds=remaining))
+
     claim = Claim(
         id=id,
         policy_id=policy_id,
@@ -290,11 +350,10 @@ def create_claim(
     db.add(claim)
     try:
         db.flush()
-        doc_summaries: list[DocumentSummary] = []
-        for upload in files:
-            doc_summaries.append(
-                _parse_and_store_pdf(db, upload, claim_id=claim.id)
-            )
+        doc_summaries = [
+            _store_parsed_document(db, total_pages, parsed_doc, claim_id=claim.id)
+            for total_pages, parsed_doc in parsed_docs
+        ]
         db.commit()
     except HTTPException:
         db.rollback()

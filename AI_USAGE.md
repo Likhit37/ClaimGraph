@@ -40,6 +40,17 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **We decided:** that the guide should assume the reader has seen nothing so far
 - **Mistakes and how they were caught:** stopping the databases had force-killed Neo4j; noticed from the exit code during testing and fixed
 
+## 2026-12-24 · Abhinav · Stage 2 prep: PR #4 review fixes
+- **Tool:** Gemini (chat)
+- **AI did:** helped merge `origin/main`, remove `requirements.txt`, switch `app/retrieval/embeddings.py` to `GeminiEmbedder` (`batchEmbedContents`, 768 dims, prefixes, `429` retries), switch `full_text_search()` to OR `tsquery`, clean up `tests/test_search.py`, and debug Git, `uv`, Ruff, and smoke-test errors
+- **We decided:** keep `pyproject.toml` and `uv.lock` untouched on this branch (libraries go in the separate Stage 1 PR), verify `gemini-embedding-2` with a local gitignored `.env` key, and keep PR #4 on hold until Stage 1 finishes
+- **Mistakes and how they were caught:**
+  - Commit `02a7439` left edited files unstaged; caught in review and verified with `git status` and `git diff --name-status origin/main...HEAD`
+  - `git merge` opened Vim without `-m`; finished cleanly in a fresh terminal with `git commit -m`
+  - `uv run --with ... pytest` bypassed the overlay env; switched to `python -m pytest`
+  - Ruff flagged two `TRY004` errors (`ValueError` after `isinstance` checks); changed to `TypeError`
+  - First smoke tests returned HTTP `400` (`API_KEY_INVALID`) because `.env` was empty while `$env:GEMINI_API_KEY` still held the placeholder; fixed by saving a local key to `.env`
+
 ## 2026-12-24 · Likhit · Overnight work
 - **Tool:** Claude Code, working alone under Likhit's approval until morning
 - **AI did:** reviewed the partner's pull requests; merged one; added GitHub checks, a secret rule, the PDF library choice and the decision rules; updated the docs
@@ -51,6 +62,12 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** tested the Gemini key, ran both pull requests against throwaway databases, tried to break them, rehearsed the database migration and wrote the review notes
 - **We decided:** to approve and merge pull requests 2 and 3 (pull request 4 needs changes), and to keep feedback in files instead of public comments
 - **Mistakes and how they were caught:** a suggested test did not exercise its fix; running it showed this
+## 2026-12-25 · Abhinav · PR #4 hybrid search review fixes
+- **Tool:** Gemini
+- **AI did:** helped implement 100-text batching, 5xx/`httpx.TransportError` retries, `AND d.claim_id IS NULL` filtering, and retry/limit tests in `app/retrieval/` and `tests/`
+- **We decided:** cap retry backoff at `MAX_WAIT = 60.0`, batch `embed_texts()` at 100 items, and exclude claim documents from policy clause search
+- **Mistakes and how they were caught:** initial search queries did not filter `d.claim_id IS NULL` and retries missed 5xx/transport errors; caught in Likhit's PR #4 review (`docs/reviews/2026-12-25-pr4-search.md`)
+
 ## 2026-12-26 · Abhinav · Stage 1 FastAPI ingestion API
 - **Tool:** Gemini
 - **AI did:** helped write `app/api/auth.py`, `app/api/main.py`, `tests/conftest.py`, and `tests/test_api.py`, and fixed the `async def` + sync DB deadlock found in review
@@ -74,3 +91,35 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** helped add `parse_pdf_bytes_with_timeout` using `multiprocessing` (`spawn` + `Pipe.poll`), wired `408 Request Timeout` handling into `app/api/main.py`, and wrote `tests/test_pdf_timeout.py`
 - **We decided:** isolate `pypdf` parsing in a spawned child process with a 15s default timeout and terminate/kill stalled workers so slow or malformed PDFs cannot stall API threads
 - **Mistakes and how they were caught:** using `proc.join(timeout)` before `Pipe.recv()` can deadlock on large PDFs; avoided by polling the pipe with the timeout first
+
+## 2026-12-26 · Likhit · Testing report and the explain step without a model
+- **Tool:** Claude Code, with AI testers and reviewers
+- **AI did:** attacked the API, PDF handling, rules and drafts and wrote the report (`docs/testing/`); rewrote the explain step without a model
+- **We decided:** the explain step uses no model, because a rewording could reverse a reason
+- **Mistakes and how they were caught:** a first rerun of the attack tests also ran the project's own tests with the wrong settings and three of those failed; running them on their own showed all 86 pass
+- **Also caught:** after the attack tests were merged, the lint check failed on the partner's pull request 4, because one test imports code that was not on `main` yet. Seen in the failed GitHub check and fixed in `pyproject.toml`
+
+## 2026-12-26 · Likhit · Decision rule fixes
+- **Tool:** Claude Code
+- **AI did:** wrote failing tests for M3 and M8, fixed both in `app/workflow/decide.py`, and put the fact check in one function
+- **We decided:** which three facts identify a claim, and that only vehicle numbers are compared loosely
+- **Mistakes and how they were caught:** the first idea changed only the decision rules; reading pull request 33 showed its validate step would still have flagged the vehicle number
+- **Also caught:** the first fix let two vehicle numbers made only of dashes match each other and be approved; a separate AI reviewer found it before the merge
+
+## 2026-12-26 · Likhit · Reviews of pull requests 38, 39 and 33
+- **Tool:** Claude Code, with AI reviewers and a second one checking their findings
+- **AI did:** ran each pull request, tried to break it and wrote the notes in `docs/reviews/`
+- **We decided:** notes only, no comments on GitHub
+- **Mistakes and how they were caught:** the first reviews missed that pull request 33 would undo the vehicle number fix; the checking reviewer found it
+
+## 2026-12-26 · Likhit · Review of pull request 44
+- **Tool:** Claude Code, with an AI reviewer and a second one checking it
+- **AI did:** ran the pull request against a stand-in embedding service and wrote `docs/reviews/2026-12-26-pr44-embed-on-upload.md`; made the tests ignore Gemini settings
+- **We decided:** notes only, no comments on GitHub
+- **Mistakes and how they were caught:** the second reviewer was told never to call the real service, but its test servers did 15 times, with a made-up key and made-up text; its block covered the tests but not the servers they start. It reported this itself and the server logs confirmed it
+
+## 2026-12-26 · Abhinav · PR #39 review fixes (`fix/pdf-parse-timeout`)
+- **Tool:** Gemini (Antigravity)
+- **AI did:** merged `main` keeping every `AI_USAGE.md` entry; replaced per-upload subprocess spawning with a bounded 4-worker persistent process pool (`_PDFWorkerPool`) with a parent-death guard pipe watchdog; parsed all PDFs before the first DB statement; added `MAX_CLAIM_FILES = 20` and a shared per-request deadline; returned `503` for parser crashes/pool exhaustion/startup failures and `400` (instead of `408`) for parse timeouts with clean user-facing messages free of library class names; updated and expanded `tests/test_pdf_timeout.py` including a 100-concurrent-claims stress test
+- **We decided:** parse all files before touching the DB session, cap persistent parser workers at 4 with lazy spawn and deadline wait, return `400` on parse timeout and `503` on parser unavailability, and keep the worker guard-pipe watchdog so killed servers do not leave orphaned parser processes
+- **Mistakes and how they were caught:** spawning a fresh Python process per file while holding an open DB connection after `db.flush()` exhausted the 15-connection pool under 100 concurrent uploads (25 errors in 50s); caught in Likhit's review (`docs/reviews/2026-12-26-pr39-pdf-timeout.md`)
