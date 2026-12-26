@@ -24,12 +24,16 @@ from app.retrieval.pdf import parse_pdf_bytes
 logger = logging.getLogger(__name__)
 
 
+def _normalized_embedding_model() -> str:
+    return os.getenv("GEMINI_EMBEDDING_MODEL", "").strip().removeprefix("models/").strip()
+
+
 def _warn_if_embeddings_unconfigured() -> None:
-    missing = [
-        name
-        for name in ("GEMINI_API_KEY", "GEMINI_EMBEDDING_MODEL")
-        if not os.getenv(name, "").strip()
-    ]
+    missing: list[str] = []
+    if not os.getenv("GEMINI_API_KEY", "").strip():
+        missing.append("GEMINI_API_KEY")
+    if not _normalized_embedding_model():
+        missing.append("GEMINI_EMBEDDING_MODEL")
     if missing:
         logger.warning(
             "Embedding configuration missing (%s); uploads will be stored without embeddings.",
@@ -105,7 +109,7 @@ class ClaimResponse(BaseModel):
 def get_embedder() -> Embedder | None:
     if not os.getenv("GEMINI_API_KEY", "").strip():
         return None
-    if not os.getenv("GEMINI_EMBEDDING_MODEL", "").strip():
+    if not _normalized_embedding_model():
         return None
     return GeminiEmbedder()
 
@@ -394,8 +398,16 @@ def create_policy(
     clean_limit = _validate_amount(coverage_limit, "coverage_limit")
     clean_deductible = _validate_amount(deductible, "deductible")
 
-    # Parse and embed before touching the DB so no connection is held during external I/O.
+    # Parse first, then check DB preconditions and release the read transaction before embedding.
     filename, total_pages, parsed, sanitized_contents = _parse_pdf_upload(file)
+    if db.get(Policy, policy_id) is not None or db.get(Claimant, clean_holder) is None:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Could not create policy '{policy_id}' (duplicate id or missing holder '{clean_holder}').",
+        )
+    db.rollback()
+
     embeddings = _embed_pdf_chunks(filename, sanitized_contents, embedder)
 
     policy = Policy(
@@ -480,6 +492,22 @@ def create_claim(
 
     # Parse all files first so a bad later file does not spend embedding calls on earlier ones.
     parsed_uploads = [_parse_pdf_upload(upload) for upload in files]
+    # Check DB preconditions and release the read transaction before calling the embedding service.
+    if (
+        db.get(Claim, claim_id) is not None
+        or db.get(Policy, clean_policy) is None
+        or db.get(Claimant, clean_claimant) is None
+    ):
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Could not create claim '{claim_id}' "
+                f"(duplicate id or missing policy '{clean_policy}' / claimant '{clean_claimant}')."
+            ),
+        )
+    db.rollback()
+
     # Embed all files before the first DB write so no DB connection is held while waiting.
     embedded_uploads = [
         (

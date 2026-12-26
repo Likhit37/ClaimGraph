@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.exc import IntegrityError
 
 from app.api import main as api_main
+from app.db.models import Claim, Claimant, Policy
 from app.db.session import get_db
 
 AUTH_HEADER = {"Authorization": "Bearer test-secret-token"}
@@ -78,7 +79,7 @@ def _policy_form(**overrides: str) -> dict[str, str]:
 def _claim_form(**overrides: str) -> dict[str, str]:
     base = {
         "id": "CL1",
-        "policy_id": "P1",
+        "policy_id": "P-EXISTING",
         "claimant_id": "C1",
         "incident_date": "2026-07-01",
         "claimed_amount": "12000",
@@ -95,6 +96,18 @@ class _TrackingSession:
         self.rolled_back = 0
         self.fail_on_commit = fail_on_commit
         self._next_doc_id = 1
+        self.existing_claimants = {"C1"}
+        self.existing_policies = {"P-EXISTING"}
+        self.existing_claims: set[str] = set()
+
+    def get(self, model: Any, pk: str) -> Any | None:
+        if model is Claimant and pk in self.existing_claimants:
+            return object()
+        if model is Policy and pk in self.existing_policies:
+            return object()
+        if model is Claim and pk in self.existing_claims:
+            return object()
+        return None
 
     def add(self, obj: Any) -> None:
         self.added.append(obj)
@@ -152,7 +165,7 @@ def test_401_on_every_protected_route(
         ),
         client.post(
             "/claims",
-            data={"id": "CL1", "policy_id": "P1", "claimant_id": "C1"},
+            data={"id": "CL1", "policy_id": "P-EXISTING", "claimant_id": "C1"},
             files=[("files", pdf)],
         ),
     ]
@@ -392,7 +405,8 @@ def test_policy_skips_db_on_bad_pdf_and_rolls_back_on_integrity_error(
     )
     assert dup_res.status_code == 409
     assert session.committed == 0
-    assert session.rolled_back == 1
+    # One rollback releases the pre-embedding read transaction; the second rolls back the IntegrityError.
+    assert session.rolled_back == 2
 
 
 def test_claim_skips_db_on_bad_or_oversized_pdf_and_rolls_back_on_integrity_error(
@@ -422,7 +436,8 @@ def test_claim_skips_db_on_bad_or_oversized_pdf_and_rolls_back_on_integrity_erro
     )
     assert res_dup.status_code == 409
     assert session.committed == 0
-    assert session.rolled_back == 1
+    # One rollback releases the pre-embedding read transaction; the second rolls back the IntegrityError.
+    assert session.rolled_back == 2
 
     session.fail_on_commit = False
     monkeypatch.setattr(api_main, "MAX_PDF_BYTES", 32)
@@ -457,7 +472,8 @@ def test_pdf_page_limit_enforced_and_skips_db(
     )
     assert res_ok.status_code == 201
     assert session.committed == 1
-    assert session.rolled_back == 0
+    # Releases the pre-embedding read transaction before writing.
+    assert session.rolled_back == 1
 
     prior_added = len(session.added)
     prior_flushed = session.flushed
@@ -495,7 +511,8 @@ def test_pdf_char_limit_enforced_and_skips_db(
     )
     assert res_ok.status_code == 201
     assert session.committed == 1
-    assert session.rolled_back == 0
+    # Releases the pre-embedding read transaction before writing.
+    assert session.rolled_back == 1
 
     prior_added = len(session.added)
     prior_flushed = session.flushed

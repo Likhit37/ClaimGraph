@@ -7,19 +7,42 @@ from fastapi.testclient import TestClient
 
 from app.api import main as api_main
 from app.api.auth import require_bearer_token
-from app.db.models import Chunk, Document
+from app.db.models import Chunk, Claim, Claimant, Document, Policy
 from app.db.session import get_db
 from app.retrieval.embeddings import GeminiEmbedder
 
 
 class FakeSession:
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        *,
+        existing_claimants: set[str] | None = None,
+        existing_policies: set[str] | None = None,
+        existing_claims: set[str] | None = None,
+    ) -> None:
         self.events: list[str] = []
         self.added: list[object] = []
         self.flushed = 0
         self.committed = False
         self.rolled_back = False
         self._next_doc_id = 1
+        self.existing_claimants = (
+            {"CLMT-1"} if existing_claimants is None else existing_claimants
+        )
+        self.existing_policies = (
+            {"POL-EXISTING"} if existing_policies is None else existing_policies
+        )
+        self.existing_claims = set() if existing_claims is None else existing_claims
+
+    def get(self, model: object, pk: str) -> object | None:
+        self.events.append("get")
+        if model is Claimant and pk in self.existing_claimants:
+            return object()
+        if model is Policy and pk in self.existing_policies:
+            return object()
+        if model is Claim and pk in self.existing_claims:
+            return object()
+        return None
 
     def add(self, obj: object) -> None:
         self.events.append("add")
@@ -151,7 +174,7 @@ def test_claim_upload_embeds_chunks(monkeypatch: pytest.MonkeyPatch) -> None:
             "/claims",
             data={
                 "id": "CLM-1",
-                "policy_id": "POL-1",
+                "policy_id": "POL-EXISTING",
                 "claimant_id": "CLMT-1",
             },
             files=[
@@ -219,7 +242,7 @@ def test_claim_embeds_all_files_before_db_write_and_skips_embed_on_bad_later_fil
             "/claims",
             data={
                 "id": "CLM-ORDER",
-                "policy_id": "POL-1",
+                "policy_id": "POL-EXISTING",
                 "claimant_id": "CLMT-1",
             },
             files=[
@@ -231,6 +254,7 @@ def test_claim_embeds_all_files_before_db_write_and_skips_embed_on_bad_later_fil
         api_main.app.dependency_overrides.clear()
 
     assert resp.status_code == 201
+    assert db.events.index("get") < db.events.index("rollback") < db.events.index("embed")
     assert db.events.index("embed") < db.events.index("add")
     assert db.events.count("embed") == 2
 
@@ -243,7 +267,7 @@ def test_claim_embeds_all_files_before_db_write_and_skips_embed_on_bad_later_fil
             "/claims",
             data={
                 "id": "CLM-BAD2",
-                "policy_id": "POL-1",
+                "policy_id": "POL-EXISTING",
                 "claimant_id": "CLMT-1",
             },
             files=[
@@ -273,12 +297,84 @@ def test_startup_warns_when_gemini_settings_missing(
     assert "without embeddings" in caplog.text
 
 
+def test_duplicate_or_missing_parent_skips_embedding(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _stub_pdf_parsing(monkeypatch)
+    cases = [
+        (
+            "/policies",
+            {
+                "id": "POL-DUP",
+                "holder_id": "CLMT-1",
+                "vehicle_reg": "TS09AB1234",
+                "start_date": "2026-01-01",
+                "end_date": "2026-12-31",
+                "coverage_limit": "50000.00",
+                "deductible": "500.00",
+            },
+            {"file": ("policy.pdf", b"%PDF-1.4 dummy", "application/pdf")},
+            {"existing_policies": {"POL-DUP"}},
+        ),
+        (
+            "/policies",
+            {
+                "id": "POL-NEW",
+                "holder_id": "CLMT-MISSING",
+                "vehicle_reg": "TS09AB1234",
+                "start_date": "2026-01-01",
+                "end_date": "2026-12-31",
+                "coverage_limit": "50000.00",
+                "deductible": "500.00",
+            },
+            {"file": ("policy.pdf", b"%PDF-1.4 dummy", "application/pdf")},
+            {"existing_claimants": set()},
+        ),
+        (
+            "/claims",
+            {"id": "CLM-DUP", "policy_id": "POL-EXISTING", "claimant_id": "CLMT-1"},
+            [
+                ("files", ("first.pdf", b"%PDF-1.4 dummy", "application/pdf")),
+                ("files", ("second.pdf", b"%PDF-1.4 dummy", "application/pdf")),
+            ],
+            {"existing_claims": {"CLM-DUP"}},
+        ),
+        (
+            "/claims",
+            {"id": "CLM-NEW", "policy_id": "POL-MISSING", "claimant_id": "CLMT-1"},
+            [("files", ("first.pdf", b"%PDF-1.4 dummy", "application/pdf"))],
+            {"existing_policies": set()},
+        ),
+        (
+            "/claims",
+            {"id": "CLM-NEW2", "policy_id": "POL-EXISTING", "claimant_id": "CLMT-MISSING"},
+            [("files", ("first.pdf", b"%PDF-1.4 dummy", "application/pdf"))],
+            {"existing_claimants": set()},
+        ),
+    ]
+    for path, data, files, session_kwargs in cases:
+        db = FakeSession(**session_kwargs)
+        embedder = FakeEmbedder(events=db.events)
+        try:
+            client = _setup_client(db, embedder)
+            resp = client.post(path, data=data, files=files)
+        finally:
+            api_main.app.dependency_overrides.clear()
+        assert resp.status_code == 409, f"{path} {data} -> {resp.status_code}: {resp.text}"
+        assert embedder.calls == []
+        assert db.rolled_back is True
+        assert db.added == []
+
+
 def test_get_embedder_respects_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("GEMINI_EMBEDDING_MODEL", raising=False)
     assert api_main.get_embedder() is None
 
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setenv("GEMINI_EMBEDDING_MODEL", "models/")
+    assert api_main.get_embedder() is None
+
     monkeypatch.setenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-2")
     embedder = api_main.get_embedder()
     assert isinstance(embedder, GeminiEmbedder)

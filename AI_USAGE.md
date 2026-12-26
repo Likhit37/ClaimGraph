@@ -135,8 +135,38 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **We decided:** notes only, no comments on GitHub
 - **Mistakes and how they were caught:** none found
 
+## 2026-12-26 · Likhit · Adding LangGraph
+- **Tool:** Claude Code
+- **AI did:** added `langgraph`, checked the licences of what came with it and checked an unfamiliar package name against outside sources
+- **We decided:** to use LangGraph and not the online tracing service
+- **Mistakes and how they were caught:** none found
+
+## 2026-12-26 · Likhit · Investigate placeholder
+- **Tool:** Claude Code
+- **AI did:** wrote the placeholder step and its tests
+- **We decided:** it returns an empty report, as `PLAN.md` says for Stage 2
+- **Mistakes and how they were caught:** none found
+
+## 2026-12-26 · Likhit · Joining the workflow steps
+- **Tool:** Claude Code
+- **AI did:** wrote the pipeline and its tests, and tried it with pull request 33's steps and a fake model on the 10 test claims (10 of 10 as expected)
+- **We decided:** pass the unmerged steps in, and say on every decision that links were not checked
+- **Mistakes and how they were caught:** none found
+
+## 2026-12-26 · Likhit · Re-reviews of pull requests 39 and 44
+- **Tool:** Claude Code, with one AI reviewer for each pull request
+- **AI did:** ran the tests and attack tests, ran real servers with a fake embedding service, tried both merges
+- **We decided:** notes only, no comments on GitHub
+- **Mistakes and how they were caught:** a reviewer expected a failing test to break `main` on GitHub too; its log showed it passes on Linux and fails only on Windows
+
 ## 2026-12-26 · Abhinav · PR #44 review fixes (`feat/embed-on-upload`)
 - **Tool:** Gemini (Antigravity)
 - **AI did:** merged `origin/main` (`ce80231`) keeping every `AI_USAGE.md` entry; replaced raw exception text in `502` replies with a fixed message logging only error type and HTTP status code; split upload handling so all PDFs are parsed and embedded before the first DB write (and bad later files do not spend embedding calls on earlier ones); added a FastAPI lifespan startup warning when `GEMINI_API_KEY` or `GEMINI_EMBEDDING_MODEL` is missing; expanded `tests/test_embed_on_upload.py` and updated parse-failure assertions in `tests/test_api_hardening.py`
 - **We decided:** never include upstream error text, URLs, or keys in `502` replies or logs; parse all files before embedding and embed all files before DB writes; leave PR #39 test-stub updates until after PR #39 merges into `main`
 - **Mistakes and how they were caught:** raw embedding exceptions in the `502` body could leak the service URL, model name, or a malformed API key, and DB connections were held during embedding calls; caught in Likhit's review (`docs/reviews/2026-12-26-pr44-embed-on-upload.md`)
+
+## 2026-12-26 · Abhinav · PR #44 second-review fixes (`feat/embed-on-upload`)
+- **Tool:** Gemini (Antigravity)
+- **AI did:** merged `origin/main` (`91becd7`) keeping every `AI_USAGE.md` entry; added DB precondition checks (duplicate ID and missing holder/policy/claimant) after parsing and before embedding followed by `db.rollback()` so no read transaction stays open during embedding; treated `GEMINI_EMBEDDING_MODEL="models/"` as unconfigured; updated fake sessions in `tests/test_api.py`, `tests/test_api_hardening.py`, and `tests/test_embed_on_upload.py` and added duplicate/missing-parent tests verifying zero embedding calls
+- **We decided:** keep the existing `IntegrityError` -> `409` fallback for concurrent racing uploads alongside the pre-embedding checks, and follow the new merge order (PR #44 before PR #39)
+- **Mistakes and how they were caught:** moving embedding before DB writes caused duplicate uploads and missing foreign keys to spend embedding calls before returning `409`, and `GEMINI_EMBEDDING_MODEL="models/"` slipped past startup checks; caught in Likhit's second review (`docs/reviews/2026-12-26-pr44-second.md`)

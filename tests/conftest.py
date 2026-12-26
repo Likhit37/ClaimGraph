@@ -12,3 +12,7 @@ os.environ.setdefault("API_BEARER_TOKEN", "test-token")
 # server the attack tests start.
 for name in ("GEMINI_API_KEY", "GEMINI_MODEL", "GEMINI_EMBEDDING_MODEL"):
     os.environ.pop(name, None)
+
+# LangGraph brings LangSmith, which would send each run to an online service.
+for name in [n for n in os.environ if n.startswith(("LANGSMITH_", "LANGCHAIN_"))]:
+    os.environ.pop(name)
