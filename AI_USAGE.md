@@ -62,6 +62,7 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** tested the Gemini key, ran both pull requests against throwaway databases, tried to break them, rehearsed the database migration and wrote the review notes
 - **We decided:** to approve and merge pull requests 2 and 3 (pull request 4 needs changes), and to keep feedback in files instead of public comments
 - **Mistakes and how they were caught:** a suggested test did not exercise its fix; running it showed this
+
 ## 2026-12-25 · Abhinav · PR #4 hybrid search review fixes
 - **Tool:** Gemini
 - **AI did:** helped implement 100-text batching, 5xx/`httpx.TransportError` retries, `AND d.claim_id IS NULL` filtering, and retry/limit tests in `app/retrieval/` and `tests/`
@@ -79,6 +80,12 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** reviewed and ran pull requests 32 and 33, posted the review of 32 when asked, checked the fix, and ran the Stage 1 test on `main`
 - **We decided:** to merge pull request 32 after the fix, and to leave 4 and 33 as drafts
 - **Mistakes and how they were caught:** a status update on our side made pull request 32 unmergeable; GitHub showed the conflict and the wording was matched
+
+## 2026-12-26 · Abhinav · PR #33 extract, validate, coverage nodes
+- **Tool:** Gemini
+- **AI did:** helped build `app/workflow/llm.py`, `extract.py`, `validate.py`, `coverage.py`, `adapters.py`, and their offline tests, then applied all PR #33 review fixes
+- **We decided:** search policy clauses using the claim record's `policy_id` (flagging document mismatches), escape `<`, `>`, `&`, and quotes in prompts, keep user-facing problems short and plain, and catch all step errors so runs fall back to `review`
+- **Mistakes and how they were caught:** initial `coverage_node` trusted the document's `policy_id`, prompts did not escape XML tags or specify digit-only amounts, and non-`LLMError` exceptions escaped the nodes; caught by Likhit's review (`docs/reviews/2026-12-26-pr33-nodes.md`)
 
 ## 2026-12-26 · Likhit · Test claims and the explain step
 - **Tool:** Claude Code, with AI reviewers working in parallel
@@ -153,6 +160,35 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** ran the tests and attack tests, ran real servers with a fake embedding service, tried both merges
 - **We decided:** notes only, no comments on GitHub
 - **Mistakes and how they were caught:** a reviewer expected a failing test to break `main` on GitHub too; its log showed it passes on Linux and fails only on Windows
+
+## 2026-12-26 · Abhinav · PR #33 second-review fixes (`feat/task-10-extract-coverage`)
+- **Tool:** Gemini (Antigravity)
+- **AI did:** merged `origin/main` (`ce80231`, then `91becd7` to clear an `AI_USAGE.md` merge conflict blocking CI) keeping every `AI_USAGE.md` and journal entry and matching `docs/journal/2026-12-25-abhinav.md` to `origin/main`; updated `validate_facts` to reuse `fact_problems` from `app/workflow/decide.py`; unescaped HTML entities in cited filenames via `html.unescape` in `extract.py` and `coverage.py`; checked policy-number mismatches even when `description` is `None`; logged caught errors by error type only (no document text or keys); strengthened tests in `test_validate.py`, `test_extract.py`, `test_coverage.py`, and `test_llm.py`
+- **We decided:** reuse `fact_problems` from `app/workflow/decide.py` without editing `decide.py`, store unescaped filenames on returned citations, and assert the full Gemini URL so missing `"models/"` stripping fails immediately
+- **Mistakes and how they were caught:** `validate.py` compared vehicle numbers verbatim (undoing the `decide.py` fix), HTML-escaped citation filenames failed verification, missing descriptions skipped the policy-mismatch check, caught errors were unlogged, and three tests passed even with their fixes removed; caught in Likhit's second review (`docs/reviews/2026-12-26-pr33-second.md`). PR #33 later conflicted in `AI_USAGE.md` after PR #52 merged; caught via `gh pr view` showing no CI checks on `377e255`
+
+## 2026-12-26 · Abhinav · DB & search hardening (`fix/db-and-search-hardening`)
+- **Tool:** Gemini (Antigravity)
+- **AI did:** branched off `origin/main` (`cf213ec`); set `hide_parameters=True` in `app/db/session.py` so PII never leaks into SQLAlchemy error logs; added `_sanitize_fts_query` in `app/retrieval/search.py` to strip NUL/lone surrogates, drop >128-byte tokens, and cap full-text queries at `MAX_FTS_QUERY_CHARS = 2_000` (defect D9); added unit tests in `tests/test_search.py`
+- **We decided:** keep this small hardening PR separate from `app/api/main.py` so it has zero conflicts with open PRs #39, #44, #33, and Task 13
+- **Mistakes and how they were caught:** a single >2,046-byte word can still overflow Postgres `tsquery` even under a character cap; guarded with `MAX_FTS_TERM_BYTES = 128`
+
+## 2026-12-26 - feat/embed-on-upload (Abhinav)
+- **Tool:** Gemini
+- **Scope:** Wired chunk embedding into `_parse_and_store_pdf` in `app/api/main.py` via a `get_embedder` FastAPI dependency (`GeminiEmbedder` when `GEMINI_API_KEY` and `GEMINI_EMBEDDING_MODEL` are set, `None` otherwise) with `502` + DB rollback on embedding failures, plus offline unit tests in `tests/test_embed_on_upload.py`.
+- **Verification:** `uv run pytest` and `uvx pre-commit run --all-files` passed.
+
+## 2026-12-26 · Abhinav · PR #44 review fixes (`feat/embed-on-upload`)
+- **Tool:** Gemini (Antigravity)
+- **AI did:** merged `origin/main` (`ce80231`) keeping every `AI_USAGE.md` entry; replaced raw exception text in `502` replies with a fixed message logging only error type and HTTP status code; split upload handling so all PDFs are parsed and embedded before the first DB write (and bad later files do not spend embedding calls on earlier ones); added a FastAPI lifespan startup warning when `GEMINI_API_KEY` or `GEMINI_EMBEDDING_MODEL` is missing; expanded `tests/test_embed_on_upload.py` and updated parse-failure assertions in `tests/test_api_hardening.py`
+- **We decided:** never include upstream error text, URLs, or keys in `502` replies or logs; parse all files before embedding and embed all files before DB writes; leave PR #39 test-stub updates until after PR #39 merges into `main`
+- **Mistakes and how they were caught:** raw embedding exceptions in the `502` body could leak the service URL, model name, or a malformed API key, and DB connections were held during embedding calls; caught in Likhit's review (`docs/reviews/2026-12-26-pr44-embed-on-upload.md`)
+
+## 2026-12-26 · Abhinav · PR #44 second-review fixes (`feat/embed-on-upload`)
+- **Tool:** Gemini (Antigravity)
+- **AI did:** merged `origin/main` (`91becd7`) keeping every `AI_USAGE.md` entry; added DB precondition checks (duplicate ID and missing holder/policy/claimant) after parsing and before embedding followed by `db.rollback()` so no read transaction stays open during embedding; treated `GEMINI_EMBEDDING_MODEL="models/"` as unconfigured; updated fake sessions in `tests/test_api.py`, `tests/test_api_hardening.py`, and `tests/test_embed_on_upload.py` and added duplicate/missing-parent tests verifying zero embedding calls
+- **We decided:** keep the existing `IntegrityError` -> `409` fallback for concurrent racing uploads alongside the pre-embedding checks, and follow the new merge order (PR #44 before PR #39)
+- **Mistakes and how they were caught:** moving embedding before DB writes caused duplicate uploads and missing foreign keys to spend embedding calls before returning `409`, and `GEMINI_EMBEDDING_MODEL="models/"` slipped past startup checks; caught in Likhit's second review (`docs/reviews/2026-12-26-pr44-second.md`)
 
 ## 2026-12-26 · Abhinav · Stage 2 run routes (`feat/task-13-run-routes`)
 - **Tool:** Gemini (Antigravity)
