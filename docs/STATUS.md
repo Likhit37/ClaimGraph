@@ -7,7 +7,7 @@ Last updated: 2026-12-26
 - Stage 2, early: decision rules (`app/workflow/decide.py`), the explain step (`app/workflow/explain.py`), the first 10 test claims (`evaluation/cases/`), attack tests and a test report (`docs/testing/`)
 
 ## In progress
-**Likhit:** review the partner's pull requests; fix the decision rule problems the testing found (`docs/testing/`)
+**Likhit:** review the partner's pull requests
 
 **Partner:** pull request 4 (search), then pull request 33 (extract, validate, coverage)
 

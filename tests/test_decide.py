@@ -13,7 +13,7 @@ from app.schemas.models import (
     FraudFlag,
     FraudReport,
 )
-from app.workflow.decide import decide, payable_amount
+from app.workflow.decide import decide, fact_problems, payable_amount
 
 PAGE = Citation(file="claim.pdf", page=1)
 CLAUSE = Citation(file="policy.pdf", page=2)
@@ -33,6 +33,9 @@ FLAGGED = FraudReport(
 )
 
 GOOD = {
+    "policy_id": "POL-1",
+    "claimant_name": "Asha Testwala",
+    "vehicle_reg": "XX00 AB 1234",
     "incident_date": date(2026, 6, 15),
     "policy_start_date": date(2026, 1, 1),
     "policy_end_date": date(2026, 12, 31),
@@ -80,6 +83,35 @@ def test_rule_1_reviews_documents_that_disagree():
 def test_the_same_value_found_twice_is_not_a_conflict():
     twice = [Decimal(55000), Decimal("55000.00")]
     assert decide(facts(claimed_amount=twice), [], COVERED, CLEAN).recommendation == "approve"
+
+
+@pytest.mark.parametrize(
+    "other",
+    ["XX00AB1234", "xx00 ab 1234", "XX00-AB-1234", "XX00\u2013AB\u20131234"],
+    ids=["no spaces", "lower case", "hyphens", "dashes"],
+)
+def test_a_vehicle_number_written_two_ways_is_not_a_conflict(other):
+    both = ["XX00 AB 1234", other]
+    assert decide(facts(vehicle_reg=both), [], COVERED, CLEAN).recommendation == "approve"
+
+
+@pytest.mark.parametrize(
+    "other", ["XX00 AB 1235", "XX00.AB.1234"], ids=["another number", "dots"]
+)
+def test_two_different_vehicle_numbers_are_a_conflict(other):
+    decision = decide(facts(vehicle_reg=["XX00 AB 1234", other]), [], COVERED, CLEAN)
+    assert decision.reasons == ["The documents disagree on vehicle reg."]
+
+
+def test_other_facts_must_match_exactly():
+    both = ["POL-1", "POL1"]
+    assert decide(facts(policy_id=both), [], COVERED, CLEAN).recommendation == "review"
+
+
+def test_fact_problems_gives_the_reasons_and_the_disputed_pages():
+    found, disputed = fact_problems(facts(policy_id=None, claimed_amount=[1, 2]))
+    assert found == ["Missing: policy id.", "The documents disagree on claimed amount."]
+    assert disputed == [PAGE, PAGE]
 
 
 def test_a_reason_already_recorded_is_listed_once():
