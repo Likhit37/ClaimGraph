@@ -1,5 +1,6 @@
 """Offline unit tests for app/workflow/coverage.py."""
 
+import logging
 from typing import Any
 
 import pytest
@@ -124,10 +125,13 @@ def test_coverage_node_uses_claim_policy_id_and_flags_mismatch() -> None:
     assert "The documents disagree with the claim's policy number." in result["problems"]
 
 
-def test_coverage_node_catches_retriever_error_with_plain_message() -> None:
+def test_coverage_node_catches_retriever_error_with_plain_message(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     def broken_retriever(_pid: str, _q: str) -> list[SourceChunk]:
-        raise RuntimeError("embedding service 503")
+        raise RuntimeError("secret-doc-text-and-FAKE-KEY")
 
+    caplog.set_level(logging.ERROR, logger="app.workflow.coverage")
     result = coverage_node(
         _state_with_facts(),
         policy_id_loader=lambda _cid: "POL-1",
@@ -136,6 +140,82 @@ def test_coverage_node_catches_retriever_error_with_plain_message() -> None:
     )
     assert result["coverage"] is None
     assert result["problems"] == ["Coverage could not be checked."]
+    assert "RuntimeError" in caplog.text
+    assert "secret-doc-text-and-FAKE-KEY" not in caplog.text
+
+
+def test_coverage_node_catches_policy_id_loader_error_with_plain_message(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    def broken_loader(_cid: str) -> str | None:
+        raise RuntimeError("db-secret-detail")
+
+    caplog.set_level(logging.ERROR, logger="app.workflow.coverage")
+    result = coverage_node(
+        _state_with_facts(),
+        policy_id_loader=broken_loader,
+        retriever=lambda _pid, _q: _clauses(),
+        llm=lambda _s, _u: {},
+    )
+    assert result["coverage"] is None
+    assert result["problems"] == ["Coverage could not be checked."]
+    assert "RuntimeError" in caplog.text
+    assert "db-secret-detail" not in caplog.text
+
+
+def test_coverage_node_records_policy_mismatch_even_without_description() -> None:
+    cite = Citation(file="claim.pdf", page=1)
+    facts = ClaimFacts(
+        policy_id=[Sourced(value="POL-OTHER", source=cite)],
+        description=None,
+    )
+    state: ClaimState = {
+        "run_id": "run-1",
+        "claim_id": "claim-1",
+        "extracted": facts,
+        "problems": [],
+        "coverage": None,
+        "fraud": None,
+        "decision": None,
+        "review": None,
+    }
+    retriever_called = False
+
+    def _retriever(_pid: str, _q: str) -> list[SourceChunk]:
+        nonlocal retriever_called
+        retriever_called = True
+        return _clauses()
+
+    result = coverage_node(
+        state,
+        policy_id_loader=lambda _cid: "POL-REAL",
+        retriever=_retriever,
+        llm=lambda _s, _u: {},
+    )
+    assert result["coverage"] is not None
+    assert result["coverage"].status is CoverageStatus.UNCLEAR
+    assert "The documents disagree with the claim's policy number." in result["problems"]
+    assert not retriever_called
+
+
+@pytest.mark.parametrize(
+    ("real_name", "returned_name"),
+    [
+        ("Asha's policy.pdf", "Asha&#x27;s policy.pdf"),
+        ("terms & conditions.pdf", "terms &amp; conditions.pdf"),
+    ],
+)
+def test_assess_coverage_unescapes_html_entities_in_cited_filename(
+    real_name: str,
+    returned_name: str,
+) -> None:
+    clauses = [SourceChunk(real_name, 3, "Collision damage is covered.")]
+    payload = {
+        "status": "covered",
+        "citations": [{"file": returned_name, "page": 3}],
+    }
+    result = assess_coverage("Rear bumper collision", clauses, lambda _s, _u: payload)
+    assert result.citations == [Citation(file=real_name, page=3)]
 
 
 def test_assess_coverage_escapes_xml_in_prompt() -> None:

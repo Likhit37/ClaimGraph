@@ -1,5 +1,6 @@
 """Offline unit tests for app/workflow/extract.py."""
 
+import logging
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -135,10 +136,13 @@ def test_extract_escapes_xml_tags_and_quotes() -> None:
     assert "&amp;" in captured["user"]
 
 
-def test_extract_node_catches_db_error_with_plain_message() -> None:
+def test_extract_node_catches_db_error_with_plain_message(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     def broken_loader(_cid: str) -> list[SourceChunk]:
-        raise RuntimeError("psycopg OperationalError: connection refused")
+        raise RuntimeError("secret-doc-text-and-FAKE-KEY")
 
+    caplog.set_level(logging.ERROR, logger="app.workflow.extract")
     result = extract_node(
         _base_state(),
         chunk_loader=broken_loader,
@@ -146,3 +150,37 @@ def test_extract_node_catches_db_error_with_plain_message() -> None:
     )
     assert result["extracted"] is None
     assert result["problems"] == ["The documents could not be read."]
+    assert "RuntimeError" in caplog.text
+    assert "secret-doc-text-and-FAKE-KEY" not in caplog.text
+
+
+def test_extract_facts_rejects_hallucinated_description_citation() -> None:
+    bad = _sample_payload()
+    bad["description"] = {
+        "value": "Rear bumper collision",
+        "source": {"file": "claim.pdf", "page": 99},
+    }
+    with pytest.raises(LLMError, match="description not found in source chunks"):
+        extract_facts(_sample_chunks(), lambda _s, _u: bad)
+
+
+@pytest.mark.parametrize(
+    ("real_name", "returned_name"),
+    [
+        ("Asha's policy.pdf", "Asha&#x27;s policy.pdf"),
+        ("terms & conditions.pdf", "terms &amp; conditions.pdf"),
+    ],
+)
+def test_extract_facts_unescapes_html_entities_in_cited_filename(
+    real_name: str,
+    returned_name: str,
+) -> None:
+    chunks = [SourceChunk(real_name, 1, "Policy text.")]
+    payload = {
+        "policy_id": [{"value": "POL-1", "source": {"file": returned_name, "page": 1}}],
+        "description": {"value": "Collision", "source": {"file": returned_name, "page": 1}},
+    }
+    facts = extract_facts(chunks, lambda _s, _u: payload)
+    assert facts.policy_id[0].source.file == real_name
+    assert facts.description is not None
+    assert facts.description.source.file == real_name

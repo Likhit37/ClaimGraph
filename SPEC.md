@@ -24,7 +24,7 @@ Every step is a LangGraph node. Only `investigate` chooses its own tools.
 | coverage | Retrieve clauses, judge covered / excluded / unclear | Yes |
 | investigate | Query the graph for suspicious links | Yes, own harness |
 | decide | Apply the rules in section 3 | No |
-| explain | Write reasons that cite pages and graph findings | Yes |
+| explain | Write reasons that cite pages and graph findings | No |
 
 ## 3. Decision rules (first match wins)
 1. Required field missing, documents conflict, or a step failed: `review`

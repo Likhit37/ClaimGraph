@@ -1,6 +1,7 @@
 """Extract structured ClaimFacts with source citations from document chunks."""
 
 import html
+import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -11,6 +12,8 @@ from app.schemas.models import ClaimFacts
 from app.schemas.state import ClaimState
 from app.workflow.decide import LISTED
 from app.workflow.llm import JSONGenerator, LLMError
+
+logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = """You extract structured motor-insurance claim and policy facts.
 
@@ -63,18 +66,34 @@ def _format_chunks(chunks: Sequence[SourceChunk]) -> str:
 
 def _verify_citations(
     facts: ClaimFacts, valid_sources: set[tuple[str, int]]
-) -> None:
+) -> ClaimFacts:
+    updates: dict[str, Any] = {}
     for field_name in LISTED:
+        verified_items = []
         for item in getattr(facts, field_name):
-            key = (item.source.file, item.source.page)
+            file_name = html.unescape(item.source.file)
+            key = (file_name, item.source.page)
             if key not in valid_sources:
                 raise LLMError(
                     f"Citation {key} for {field_name} not found in source chunks."
                 )
+            verified_items.append(
+                item.model_copy(
+                    update={"source": item.source.model_copy(update={"file": file_name})}
+                )
+            )
+        updates[field_name] = verified_items
     if facts.description is not None:
-        key = (facts.description.source.file, facts.description.source.page)
+        desc_file = html.unescape(facts.description.source.file)
+        key = (desc_file, facts.description.source.page)
         if key not in valid_sources:
             raise LLMError(f"Citation {key} for description not found in source chunks.")
+        updates["description"] = facts.description.model_copy(
+            update={
+                "source": facts.description.source.model_copy(update={"file": desc_file})
+            }
+        )
+    return facts.model_copy(update=updates)
 
 
 def extract_facts(
@@ -92,8 +111,7 @@ def extract_facts(
         raise LLMError(f"Extracted JSON failed ClaimFacts validation: {exc}") from exc
 
     valid_sources = {(c.file, c.page) for c in chunks}
-    _verify_citations(facts, valid_sources)
-    return facts
+    return _verify_citations(facts, valid_sources)
 
 
 def extract_node(
@@ -107,7 +125,13 @@ def extract_node(
     try:
         chunks = chunk_loader(state["claim_id"])
         facts = extract_facts(chunks, llm)
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
+        # Log only the error type, never exception text (may contain doc text or keys).
+        logger.error(
+            "Extract step failed for claim %r (error_type=%s)",
+            state["claim_id"],
+            type(exc).__name__,
+        )
         msg = "The documents could not be read."
         if msg not in problems:
             problems.append(msg)

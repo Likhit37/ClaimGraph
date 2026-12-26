@@ -90,3 +90,25 @@ def test_validate_node_preserves_and_deduplicates_problems() -> None:
     assert validate_node(state) == {
         "problems": ["Existing warning.", "Missing: deductible."]
     }
+
+
+def test_validate_node_treats_spaced_and_compact_vehicle_reg_as_same() -> None:
+    facts = _valid_facts().model_copy(
+        update={
+            "vehicle_reg": [
+                Sourced(value="XX00 AB 1234", source=_cite("policy.pdf", 1)),
+                Sourced(value="XX00AB1234", source=_cite("claim.pdf", 1)),
+            ]
+        }
+    )
+    state: ClaimState = {
+        "run_id": "run-1",
+        "claim_id": "claim-1",
+        "extracted": facts,
+        "problems": [],
+        "coverage": None,
+        "fraud": None,
+        "decision": None,
+        "review": None,
+    }
+    assert validate_node(state) == {"problems": []}

@@ -90,3 +90,53 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** fixed repeated reasons, wrote 10 test claims with their answers, drafted the explain step and had it reviewed
 - **We decided:** Likhit joins the workflow steps later; the explain step waits for a decision
 - **Mistakes and how they were caught:** the check on the model's rewording accepted reversed meanings, and one test claim had a repair estimate for a missing car; both found by the AI reviewers before merging
+
+## 2026-12-26 · Abhinav · API hardening follow-up (`fix/api-hardening`)
+- **Tool:** Gemini
+- **AI did:** helped add byte-safe bearer token comparison, strict input/amount/date validation, filename basename sanitization, and hardening tests (`401`, `400`, `413`, `409`, rollback, real-DB)
+- **We decided:** reject NUL bytes, empty/overlong IDs, negative/huge amounts, and inverted policy dates with `400`, strip upload paths to a length-capped basename, and compare bearer tokens as UTF-8 bytes
+- **Mistakes and how they were caught:** initial Stage 1 API tests did not assert rollback or `401` across all routes; caught in Likhit's PR #32 review (`docs/reviews/2026-12-26-pr32-api.md`)
+
+## 2026-12-26 · Likhit · Testing report and the explain step without a model
+- **Tool:** Claude Code, with AI testers and reviewers
+- **AI did:** attacked the API, PDF handling, rules and drafts and wrote the report (`docs/testing/`); rewrote the explain step without a model
+- **We decided:** the explain step uses no model, because a rewording could reverse a reason
+- **Mistakes and how they were caught:** a first rerun of the attack tests also ran the project's own tests with the wrong settings and three of those failed; running them on their own showed all 86 pass
+- **Also caught:** after the attack tests were merged, the lint check failed on the partner's pull request 4, because one test imports code that was not on `main` yet. Seen in the failed GitHub check and fixed in `pyproject.toml`
+
+## 2026-12-26 · Likhit · Decision rule fixes
+- **Tool:** Claude Code
+- **AI did:** wrote failing tests for M3 and M8, fixed both in `app/workflow/decide.py`, and put the fact check in one function
+- **We decided:** which three facts identify a claim, and that only vehicle numbers are compared loosely
+- **Mistakes and how they were caught:** the first idea changed only the decision rules; reading pull request 33 showed its validate step would still have flagged the vehicle number
+- **Also caught:** the first fix let two vehicle numbers made only of dashes match each other and be approved; a separate AI reviewer found it before the merge
+
+## 2026-12-26 · Likhit · Reviews of pull requests 38, 39 and 33
+- **Tool:** Claude Code, with AI reviewers and a second one checking their findings
+- **AI did:** ran each pull request, tried to break it and wrote the notes in `docs/reviews/`
+- **We decided:** notes only, no comments on GitHub
+- **Mistakes and how they were caught:** the first reviews missed that pull request 33 would undo the vehicle number fix; the checking reviewer found it
+
+## 2026-12-26 · Likhit · Review of pull request 44
+- **Tool:** Claude Code, with an AI reviewer and a second one checking it
+- **AI did:** ran the pull request against a stand-in embedding service and wrote `docs/reviews/2026-12-26-pr44-embed-on-upload.md`; made the tests ignore Gemini settings
+- **We decided:** notes only, no comments on GitHub
+- **Mistakes and how they were caught:** the second reviewer was told never to call the real service, but its test servers did 15 times, with a made-up key and made-up text; its block covered the tests but not the servers they start. It reported this itself and the server logs confirmed it
+
+## 2026-12-26 · Abhinav · PR #38 review fixes (`fix/api-hardening`)
+- **Tool:** Gemini (Antigravity)
+- **AI did:** restored `AI_USAGE.md` conflict state and resolved the merge with `main` keeping every entry from both sides; restored `WWW-Authenticate: Bearer` on both `401` responses; rejected lone surrogates via UTF-8 encode checks and amounts with exponent `< -2` (normalizing zero to `Decimal("0.00")`) with `400`; added offline tests for headers, surrogates, decimal precision, `POST /claims` bad inputs, policy/claim rollbacks, and PDF page/character limits
+- **We decided:** keep PR #38 focused on the five "Fix before merging" items in `docs/reviews/2026-12-26-pr38-api-hardening.md`, check `value.as_tuple().exponent < -2` instead of `normalize()` so high-precision values are never silently rounded, and keep length checks before UTF-8 encoding so huge inputs fail fast
+- **Mistakes and how they were caught:** PR #38 dropped `WWW-Authenticate: Bearer`, allowed lone surrogates such as `\ud800`, accepted >2-decimal amounts and `1e-20000`, and missed offline tests for claim validation, policy/claim rollbacks, and page/character limits; caught in Likhit's review (`docs/reviews/2026-12-26-pr38-api-hardening.md`). A prior PowerShell copy-paste error had emptied `AI_USAGE.md` mid-merge; restored with `git checkout -m -- AI_USAGE.md`
+
+## 2026-12-26 · Likhit · Second review of pull request 39
+- **Tool:** Claude Code, with one AI reviewer trying to break it
+- **AI did:** ran the tests and attack tests, tried to wedge the parser processes and tried the merge with `main`
+- **We decided:** notes only, no comments on GitHub
+- **Mistakes and how they were caught:** none found
+
+## 2026-12-26 · Abhinav · PR #33 second-review fixes (`feat/task-10-extract-coverage`)
+- **Tool:** Gemini (Antigravity)
+- **AI did:** merged `origin/main` (`ce80231`) keeping every `AI_USAGE.md` and journal entry and matching `docs/journal/2026-12-25-abhinav.md` to `origin/main`; updated `validate_facts` to reuse `fact_problems` from `app/workflow/decide.py`; unescaped HTML entities in cited filenames via `html.unescape` in `extract.py` and `coverage.py`; checked policy-number mismatches even when `description` is `None`; logged caught errors by error type only (no document text or keys); strengthened tests in `test_validate.py`, `test_extract.py`, `test_coverage.py`, and `test_llm.py`
+- **We decided:** reuse `fact_problems` from `app/workflow/decide.py` without editing `decide.py`, store unescaped filenames on returned citations, and assert the full Gemini URL so missing `"models/"` stripping fails immediately
+- **Mistakes and how they were caught:** `validate.py` compared vehicle numbers verbatim (undoing the `decide.py` fix), HTML-escaped citation filenames failed verification, missing descriptions skipped the policy-mismatch check, caught errors were unlogged, and three tests passed even with their fixes removed; caught in Likhit's second review (`docs/reviews/2026-12-26-pr33-second.md`)

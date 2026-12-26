@@ -7,7 +7,7 @@ Date: 2026-12-24. Written by Claude Code under Likhit's overnight approval. Plea
 | Point | Choice |
 |---|---|
 | First and last day of a policy | Both count as active |
-| Which facts are required | Incident date, policy start and end, claimed amount, limit, deductible. Other gaps arrive through `problems` |
+| Which facts are required | Incident date, policy start and end, claimed amount, limit, deductible; since 26 December also policy number, claimant name and vehicle number (`2026-12-26-identity-facts-and-vehicle-numbers.md`). Other gaps arrive through `problems` |
 | Two different values of any fact | `review`, and both pages are cited |
 | No investigation result | A failed step, so `review` |
 | No coverage result | Rule 4, after the expiry check. An expired claim is rejected without judging coverage |

@@ -124,7 +124,10 @@ def test_strips_leading_models_prefix() -> None:
         client=httpx.Client(transport=httpx.MockTransport(handler)),
     )
     assert llm("sys", "usr") == {"ok": True}
-    assert seen["url"].endswith("/models/gemini-test:generateContent")
+    assert (
+        seen["url"]
+        == "https://generativelanguage.googleapis.com/v1beta/models/gemini-test:generateContent"
+    )
 
 
 def test_null_or_empty_text_raises_llm_error() -> None:
