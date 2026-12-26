@@ -5,6 +5,7 @@ import os
 import time
 import uuid
 from collections.abc import Callable
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import partial
@@ -12,11 +13,12 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.auth import require_bearer_token
-from app.db.models import Claim, Run, RunStep
+from app.db.models import Claim, Review, Run, RunStep
 from app.db.session import SessionLocal, get_db
 from app.graph.client import get_driver
 from app.harness.llm import CountingGeminiClient
@@ -28,6 +30,7 @@ from app.workflow.adapters import (
     make_db_policy_id_loader,
     make_hybrid_clause_retriever,
 )
+from app.workflow.checkpoints import postgres_checkpointer
 from app.workflow.coverage import coverage_node
 from app.workflow.extract import extract_node
 from app.workflow.investigate import make_investigate_node
@@ -51,6 +54,7 @@ class PipelineSteps:
 
 
 SessionFactory = Callable[[], Session]
+CheckpointerFactory = Callable[[], AbstractContextManager[Any]]
 StepFactory = Callable[[Session], PipelineSteps]
 
 router = APIRouter(dependencies=[Depends(require_bearer_token)])
@@ -74,6 +78,13 @@ class RunStatusResponse(BaseModel):
     citations: list[dict[str, Any]] = Field(default_factory=list)
     started_at: datetime | None = None
     finished_at: datetime | None = None
+    review: dict[str, str | None] | None = None
+
+
+def get_checkpointer_factory() -> CheckpointerFactory | None:
+    """Opens the place paused runs are kept: the same database as everything else."""
+    url = os.getenv("DATABASE_URL", "").strip()
+    return partial(postgres_checkpointer, url) if url else None
 
 
 def get_session_factory() -> SessionFactory:
@@ -162,6 +173,7 @@ def _execute_run(
     claim_id: str,
     session_factory: SessionFactory,
     step_factory: StepFactory,
+    checkpoints: CheckpointerFactory | None = None,
 ) -> None:
     """Execute one claim run in its own DB session with tracing disabled."""
     db = session_factory()
@@ -170,14 +182,16 @@ def _execute_run(
     try:
         steps = step_factory(db)
         tracer = steps.tracer
-        pipeline = build_pipeline(
-            extract=steps.extract,
-            validate=steps.validate,
-            coverage=steps.coverage,
-            investigate=steps.investigate,
-            **({"record": tracer.add} if tracer else {}),
-        )
-        final_state = run_claim(pipeline, claim_id=claim_id, run_id=str(run_id))
+        with checkpoints() if checkpoints else nullcontext() as saver:
+            pipeline = build_pipeline(
+                extract=steps.extract,
+                validate=steps.validate,
+                coverage=steps.coverage,
+                investigate=steps.investigate,
+                checkpointer=saver,
+                **({"record": tracer.add} if tracer else {}),
+            )
+            final_state = run_claim(pipeline, claim_id=claim_id, run_id=str(run_id))
         latency_ms = max(0, int((time.perf_counter() - started) * 1000))
 
         decision = final_state.get("decision")
@@ -262,6 +276,7 @@ def start_claim_run(
     db: Annotated[Session, Depends(get_db)],
     session_factory: Annotated[SessionFactory, Depends(get_session_factory)],
     step_factory: Annotated[StepFactory | None, Depends(get_step_factory)],
+    checkpoints: Annotated[CheckpointerFactory | None, Depends(get_checkpointer_factory)],
 ) -> RunAcceptedResponse:
     clean_claim_id = _validate_claim_id(claim_id)
     if step_factory is None:
@@ -299,6 +314,7 @@ def start_claim_run(
         clean_claim_id,
         session_factory,
         step_factory,
+        checkpoints,
     )
     return RunAcceptedResponse(
         run_id=str(run.id),
@@ -324,7 +340,14 @@ def get_run(
         )
 
     decision = run.decision or {}
+    review = None
+    # Only a run that was sent to review and is finished can have an answer.
+    if run.status == "completed" and decision.get("recommendation") == "review":
+        row = db.scalars(select(Review).where(Review.run_id == run.id)).first()
+        if row is not None:
+            review = {"outcome": row.outcome, "reviewer": row.reviewer, "note": row.note}
     return RunStatusResponse(
+        review=review,
         run_id=str(run.id),
         claim_id=run.claim_id,
         status=run.status,

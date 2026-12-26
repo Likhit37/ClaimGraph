@@ -1,6 +1,7 @@
 """The workflow: the steps of SPEC.md joined into one LangGraph graph.
 
     extract -> validate -> coverage -> investigate -> decide -> explain
+    -> human_review (only with a checkpointer: it pauses a claim sent to review)
 
 Ingest happens at upload. The first three steps are passed in, so this file does
 not depend on a model or a database. A step that fails sends the claim to a
@@ -13,11 +14,14 @@ import traceback
 from collections.abc import Callable
 from typing import Any
 
+from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.errors import GraphBubbleUp
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
+from langgraph.types import Command, interrupt
 from langsmith import tracing_context
 
+from app.schemas.models import Recommendation, ReviewOutcome
 from app.schemas.state import ClaimState
 from app.workflow.decide import decide
 from app.workflow.explain import explain_node
@@ -40,6 +44,7 @@ def build_pipeline(
     coverage: Step,
     investigate: Step,
     record: Record = _nowhere,
+    checkpointer: BaseCheckpointSaver | None = None,
 ) -> CompiledStateGraph:
     """Join the steps. Each takes the state and returns the parts it changed."""
     # LangGraph will not let a node share a name with a part of the state, so the
@@ -52,6 +57,9 @@ def build_pipeline(
         "decide": _timed("decide", _decide, record),
         "explain": _timed("explain", _explain, record),
     }
+    # Pausing needs somewhere to keep the state.
+    if checkpointer is not None:
+        nodes["human_review"] = _human_review
     graph = StateGraph(ClaimState)
     previous = START
     for name, node in nodes.items():
@@ -59,7 +67,7 @@ def build_pipeline(
         graph.add_edge(previous, name)
         previous = name
     graph.add_edge(previous, END)
-    return graph.compile()
+    return graph.compile(checkpointer=checkpointer)
 
 
 def run_claim(pipeline: CompiledStateGraph, *, claim_id: str, run_id: str) -> ClaimState:
@@ -76,7 +84,45 @@ def run_claim(pipeline: CompiledStateGraph, *, claim_id: str, run_id: str) -> Cl
     }
     # LangSmith, which LangGraph brings, would send claim text to an online service.
     with tracing_context(enabled=False):
-        return pipeline.invoke(state)
+        return pipeline.invoke(state, _thread(run_id))
+
+
+def resume_run(
+    checkpointer: BaseCheckpointSaver, *, run_id: str, review: ReviewOutcome
+) -> ClaimState | None:
+    """Give a paused run its answer. None when there is no paused run to resume.
+
+    No step before the pause runs again, so no model or database is needed.
+    """
+    graph = build_pipeline(
+        extract=_not_again,
+        validate=_not_again,
+        coverage=_not_again,
+        investigate=_not_again,
+        checkpointer=checkpointer,
+    )
+    config = _thread(run_id)
+    if graph.get_state(config).next != ("human_review",):
+        return None
+    with tracing_context(enabled=False):
+        return graph.invoke(Command(resume=review.model_dump()), config)
+
+
+def _thread(run_id: str) -> dict[str, Any]:
+    return {"configurable": {"thread_id": run_id}}
+
+
+def _not_again(state: ClaimState) -> dict[str, Any]:
+    raise RuntimeError("A finished step was run again.")
+
+
+def _human_review(state: ClaimState) -> dict[str, Any]:
+    decision = state["decision"]
+    if decision.recommendation is not Recommendation.REVIEW:
+        return {}
+    # The run stops here until someone answers, however long that takes.
+    answer = interrupt({"claim_id": state["claim_id"], "reasons": decision.reasons})
+    return {"review": ReviewOutcome.model_validate(answer)}
 
 
 def _since(started: float) -> int:
