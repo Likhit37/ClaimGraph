@@ -86,6 +86,12 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **We decided:** Likhit joins the workflow steps later; the explain step waits for a decision
 - **Mistakes and how they were caught:** the check on the model's rewording accepted reversed meanings, and one test claim had a repair estimate for a missing car; both found by the AI reviewers before merging
 
+## 2026-12-26 · Abhinav · API hardening follow-up (`fix/api-hardening`)
+- **Tool:** Gemini
+- **AI did:** helped add byte-safe bearer token comparison, strict input/amount/date validation, filename basename sanitization, and hardening tests (`401`, `400`, `413`, `409`, rollback, real-DB)
+- **We decided:** reject NUL bytes, empty/overlong IDs, negative/huge amounts, and inverted policy dates with `400`, strip upload paths to a length-capped basename, and compare bearer tokens as UTF-8 bytes
+- **Mistakes and how they were caught:** initial Stage 1 API tests did not assert rollback or `401` across all routes; caught in Likhit's PR #32 review (`docs/reviews/2026-12-26-pr32-api.md`)
+
 ## 2026-12-26 · Likhit · Testing report and the explain step without a model
 - **Tool:** Claude Code, with AI testers and reviewers
 - **AI did:** attacked the API, PDF handling, rules and drafts and wrote the report (`docs/testing/`); rewrote the explain step without a model
@@ -111,3 +117,9 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** ran the pull request against a stand-in embedding service and wrote `docs/reviews/2026-12-26-pr44-embed-on-upload.md`; made the tests ignore Gemini settings
 - **We decided:** notes only, no comments on GitHub
 - **Mistakes and how they were caught:** the second reviewer was told never to call the real service, but its test servers did 15 times, with a made-up key and made-up text; its block covered the tests but not the servers they start. It reported this itself and the server logs confirmed it
+
+## 2026-12-26 · Abhinav · PR #38 review fixes (`fix/api-hardening`)
+- **Tool:** Gemini (Antigravity)
+- **AI did:** restored `AI_USAGE.md` conflict state and resolved the merge with `main` keeping every entry from both sides; restored `WWW-Authenticate: Bearer` on both `401` responses; rejected lone surrogates via UTF-8 encode checks and amounts with exponent `< -2` (normalizing zero to `Decimal("0.00")`) with `400`; added offline tests for headers, surrogates, decimal precision, `POST /claims` bad inputs, policy/claim rollbacks, and PDF page/character limits
+- **We decided:** keep PR #38 focused on the five "Fix before merging" items in `docs/reviews/2026-12-26-pr38-api-hardening.md`, check `value.as_tuple().exponent < -2` instead of `normalize()` so high-precision values are never silently rounded, and keep length checks before UTF-8 encoding so huge inputs fail fast
+- **Mistakes and how they were caught:** PR #38 dropped `WWW-Authenticate: Bearer`, allowed lone surrogates such as `\ud800`, accepted >2-decimal amounts and `1e-20000`, and missed offline tests for claim validation, policy/claim rollbacks, and page/character limits; caught in Likhit's review (`docs/reviews/2026-12-26-pr38-api-hardening.md`). A prior PowerShell copy-paste error had emptied `AI_USAGE.md` mid-merge; restored with `git checkout -m -- AI_USAGE.md`
