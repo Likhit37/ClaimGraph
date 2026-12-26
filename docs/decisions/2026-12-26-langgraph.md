@@ -10,9 +10,8 @@ Date: 2026-12-26. Approved by Likhit.
 - The old `orjson` is not installed.
 - **`httpx2`** and **`httpcore2`** also look like copies. They are Pydantic's maintained version of `httpx`.
 
-## Still to do when the steps are joined
-- Turn online tracing off in the app's own code, not only in tests.
-- Say in a decision's reasons that links between claims were not checked, until Stage 3.
+## Done when the steps were joined
+See `2026-12-26-joining-the-steps.md`: tracing is off in the app's own code, and reasons say links were not checked.
 
 ## Options
 | Option | For | Against |
