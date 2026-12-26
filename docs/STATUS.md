@@ -1,23 +1,23 @@
 # Project status
-Last updated: 2026-12-25
+Last updated: 2026-12-26
 
 ## Done
 - Stage 0: repository, commit check, `main` protected, partner set up
-- Stage 1: data models, database tables, PDF parsing, Postgres and Neo4j in Docker, sample data with correct answers, shared libraries, GitHub checks
+- Stage 1 (26 December): data models, database tables and migration, PDF parsing, the API for claimants, policies and claims, Postgres and Neo4j in Docker, sample data with correct answers, GitHub checks
 - Stage 2, early: decision rules (`app/workflow/decide.py`)
 
 ## In progress
-**Likhit:** review the partner's next pull requests
+**Likhit:** review the partner's pull requests
 
-**Partner:** database migration. Pull request 4 (search) waits for Stage 1
+**Partner:** pull request 4 (search), then pull request 33 (extract, validate, coverage)
 
 ## Blocked
 - Nothing
 
 ## Next
-1. Partner: the Alembic migration (`docs/reviews/2026-12-25-pr2-database.md`)
-2. Partner: PDF follow-ups and API routes. Then Stage 1 is done
-3. Stage 2: embeddings, workflow, first 10 test claims
+1. Partner: finish pull request 4 and merge it
+2. Stage 2: workflow steps, the run routes, the explain step (Likhit), first 10 test claims
+3. Likhit: stop the decision rules listing a reason twice
 
-There is no runnable application yet.
+The API runs locally. Nothing assesses a claim yet.
 The partner works without Claude Code. Stage 0 is Likhit's. Stage 1 is done together. In later stages, each item goes to the owner above.

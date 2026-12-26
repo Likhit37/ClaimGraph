@@ -15,7 +15,7 @@ Read in this order: `CONCEPTS.md` (plain-language ideas), `SPEC.md` (what to bui
 - GitHub runs tests, lint and a secret scan on every pull request.
 - `main` is protected.
 
-**Stage 1, foundation: partly done.**
+**Stage 1, foundation: done on 26 December.**
 
 | Item in `PLAN.md` | State |
 |---|---|
@@ -24,12 +24,12 @@ Read in this order: `CONCEPTS.md` (plain-language ideas), `SPEC.md` (what to bui
 | Sample-data generator | Done, in `data/` |
 | Shared libraries | Done (your pull request 16) |
 | Database tables | Done (your pull request 2) |
-| Database migration | Yours, next. Steps in `docs/reviews/2026-12-25-pr2-database.md` |
-| API with bearer token and `POST` routes | Yours. Not started |
-| PDF parsing and page-aware chunks | Done (your pull request 3). Small follow-ups in `docs/reviews/2026-12-25-pr3-pdf.md` |
+| Database migration | Done (your pull request 24) |
+| API with bearer token and `POST` routes | Done (your pull request 32) |
+| PDF parsing and page-aware chunks | Done (your pull request 3). Follow-ups done (pull request 25) |
 | GitHub Actions for lint and tests | Done, in `.github/workflows/ci.yml` |
 
-Stage 1 is finished when a sample policy and claim can be stored and the GitHub checks pass. There is no runnable application yet.
+Checked on `main`: all the sample data goes in through the API and the GitHub checks pass. Nothing assesses a claim yet.
 
 **Stage 2:** the decision rules were written early, in `app/workflow/decide.py`.
 
@@ -56,6 +56,7 @@ Likhit decided these. Please read them and say if you disagree.
 | `app/schemas/` | The data models every step uses |
 | `app/db/` | The database tables and the connection to them |
 | `app/retrieval/` | Reading PDFs into page-numbered chunks |
+| `migrations/` | The steps that create the database tables |
 | `app/workflow/decide.py` | The rules that give approve, reject or review |
 | `.github/workflows/ci.yml`, `.gitleaks.toml` | The GitHub checks and our extra secret rule |
 | `data/generator.py`, `data/samples/` | Made-up claims, policies, PDFs and correct answers |
@@ -99,12 +100,13 @@ The code does not read `.env` by itself. When your code needs the settings, run 
 ## 7. Check that it works
 ```
 docker compose up -d --wait
+uv run --env-file .env alembic upgrade head
 uv run pytest
 uv run python -m data.generator
 pre-commit run --all-files
 docker compose stop
 ```
-You should see both databases become healthy, all tests pass (62 on 25 December) and both checks say `Passed`. The generator rewrites the same files, so `git status` should stay clean.
+You should see both databases become healthy, all tests pass (65 on 25 December) and both checks say `Passed`. The generator rewrites the same files, so `git status` should stay clean.
 
 Database passwords are fixed when the databases are first created. Editing `.env` later does not change them.
 
@@ -136,14 +138,18 @@ Since 25 December, review feedback is in `docs/reviews/` instead of comments on 
 | [16](https://github.com/Likhit37/ClaimGraph/pull/16), libraries | Merged |
 | [2](https://github.com/Likhit37/ClaimGraph/pull/2), database | Merged |
 | [3](https://github.com/Likhit37/ClaimGraph/pull/3), PDF parsing | Merged, with follow-ups |
-| [4](https://github.com/Likhit37/ClaimGraph/pull/4), search | Needs changes, waits for Stage 1: `docs/reviews/2026-12-25-pr4-search.md` |
+| [24](https://github.com/Likhit37/ClaimGraph/pull/24), migration | Merged |
+| [25](https://github.com/Likhit37/ClaimGraph/pull/25), PDF fixes | Merged |
+| [28](https://github.com/Likhit37/ClaimGraph/pull/28), API libraries | Merged |
+| [4](https://github.com/Likhit37/ClaimGraph/pull/4), search | Next to merge. Needs `main` merged in and the journal fixed |
+| [32](https://github.com/Likhit37/ClaimGraph/pull/32), API | Merged |
+| [33](https://github.com/Likhit37/ClaimGraph/pull/33), workflow steps | Draft. Changes to make: `docs/reviews/2026-12-26-pr33-nodes.md` |
 
 **In this order:**
 1. `git switch main`, `git pull`, `uv sync`.
-2. The Alembic migration, in a pull request of its own: `docs/reviews/2026-12-25-pr2-database.md`.
-3. The follow-ups for PDF parsing: `docs/reviews/2026-12-25-pr3-pdf.md`.
-4. The API. Both review files list what to watch out for.
-5. Pull request 4, when Stage 1 is finished: `docs/reviews/2026-12-25-pr4-search.md`.
+2. Pull request 4: merge `main` into it. `AI_USAGE.md` conflicts; keep both entries. In `docs/journal/2026-12-25-abhinav.md`, add your new notes below the old ones instead of replacing them. Then mark it ready.
+3. Pull request 33: the changes in `docs/reviews/2026-12-26-pr33-nodes.md`.
+4. The "Next pull request" list in `docs/reviews/2026-12-26-pr32-api.md`, with the small items in `docs/reviews/2026-12-25-pr24-pr25.md`.
 
 ## 11. To agree with Likhit
 - The choices in section 3 and the models in section 8.

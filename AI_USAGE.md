@@ -62,11 +62,20 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** tested the Gemini key, ran both pull requests against throwaway databases, tried to break them, rehearsed the database migration and wrote the review notes
 - **We decided:** to approve and merge pull requests 2 and 3 (pull request 4 needs changes), and to keep feedback in files instead of public comments
 - **Mistakes and how they were caught:** a suggested test did not exercise its fix; running it showed this
+## 2026-12-25 · Abhinav · PR #4 hybrid search review fixes
+- **Tool:** Gemini
+- **AI did:** helped implement 100-text batching, 5xx/`httpx.TransportError` retries, `AND d.claim_id IS NULL` filtering, and retry/limit tests in `app/retrieval/` and `tests/`
+- **We decided:** cap retry backoff at `MAX_WAIT = 60.0`, batch `embed_texts()` at 100 items, and exclude claim documents from policy clause search
+- **Mistakes and how they were caught:** initial search queries did not filter `d.claim_id IS NULL` and retries missed 5xx/transport errors; caught in Likhit's PR #4 review (`docs/reviews/2026-12-25-pr4-search.md`)
 
-### 2026-12-25 — PR #4 Hybrid Search Review Fixes (`feat/task-9-hybrid-search`) — Abhinav
-- **Tools used:** Gemini (review-item implementation, retry/batching test design, and merge-conflict resolution).
-- **What was done:**
-  - Added 100-text batching and 5xx/`httpx.TransportError` retry handling (`MAX_WAIT = 60.0`) in `app/retrieval/embeddings.py`.
-  - Added `AND d.claim_id IS NULL` to policy search queries in `app/retrieval/search.py` to exclude claim documents.
-  - Added 4 limit/retry tests in `tests/test_embedding_limits.py` and updated `tests/test_search_integration.py`.
-- **Verification:** `uv run pytest` (73 passed, 1 skipped) and `uvx pre-commit run --all-files` (`gitleaks`, `ruff`) passed locally.
+## 2026-12-26 · Abhinav · Stage 1 FastAPI ingestion API
+- **Tool:** Gemini
+- **AI did:** helped write `app/api/auth.py`, `app/api/main.py`, `tests/conftest.py`, and `tests/test_api.py`, and fixed the `async def` + sync DB deadlock found in review
+- **We decided:** use constant-time bearer auth, enforce PDF size/page/character limits at upload, flush before child inserts, and run sync DB routes as plain `def` so FastAPI uses its threadpool
+- **Mistakes and how they were caught:** `async def` routes with a sync SQLAlchemy session hung under concurrent duplicate uploads (caught by Likhit's PR #32 review); PowerShell double-quoted here-strings mangled backtick escapes in `AI_USAGE.md` (fixed with single-quoted here-strings)
+
+## 2026-12-26 · Likhit · Finishing Stage 1
+- **Tool:** Claude Code
+- **AI did:** reviewed and ran pull requests 32 and 33, posted the review of 32 when asked, checked the fix, and ran the Stage 1 test on `main`
+- **We decided:** to merge pull request 32 after the fix, and to leave 4 and 33 as drafts
+- **Mistakes and how they were caught:** a status update on our side made pull request 32 unmergeable; GitHub showed the conflict and the wording was matched
