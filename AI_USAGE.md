@@ -79,3 +79,16 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** reviewed and ran pull requests 32 and 33, posted the review of 32 when asked, checked the fix, and ran the Stage 1 test on `main`
 - **We decided:** to merge pull request 32 after the fix, and to leave 4 and 33 as drafts
 - **Mistakes and how they were caught:** a status update on our side made pull request 32 unmergeable; GitHub showed the conflict and the wording was matched
+
+## 2026-12-26 · Likhit · Test claims and the explain step
+- **Tool:** Claude Code, with AI reviewers working in parallel
+- **AI did:** fixed repeated reasons, wrote 10 test claims with their answers, drafted the explain step and had it reviewed
+- **We decided:** Likhit joins the workflow steps later; the explain step waits for a decision
+- **Mistakes and how they were caught:** the check on the model's rewording accepted reversed meanings, and one test claim had a repair estimate for a missing car; both found by the AI reviewers before merging
+
+## 2026-12-26 · Likhit · Testing report and the explain step without a model
+- **Tool:** Claude Code, with AI testers and reviewers
+- **AI did:** attacked the API, PDF handling, rules and drafts and wrote the report (`docs/testing/`); rewrote the explain step without a model
+- **We decided:** the explain step uses no model, because a rewording could reverse a reason
+- **Mistakes and how they were caught:** a first rerun of the attack tests also ran the project's own tests with the wrong settings and three of those failed; running them on their own showed all 86 pass
+- **Also caught:** after the attack tests were merged, the lint check failed on the partner's pull request 4, because one test imports code that was not on `main` yet. Seen in the failed GitHub check and fixed in `pyproject.toml`

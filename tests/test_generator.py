@@ -6,13 +6,20 @@ import pytest
 from pypdf import PdfReader
 
 from app.schemas import ClaimFacts
-from data.generator import SAMPLES, generate
+from data.generator import CASES, SAMPLES, generate, generate_cases
 
 
 @pytest.fixture(scope="module")
 def out(tmp_path_factory):
     folder = tmp_path_factory.mktemp("samples")
     generate(folder)
+    return folder
+
+
+@pytest.fixture(scope="module")
+def cases(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("cases")
+    generate_cases(folder)
     return folder
 
 
@@ -119,7 +126,9 @@ def test_each_scenario_is_what_it_says(out):
     assert covered["payable"] == capped - policy["deductible"]
 
 
-def test_every_fact_is_on_the_page_it_cites(out):
+@pytest.mark.parametrize("folder", ["out", "cases"])
+def test_every_fact_is_on_the_page_it_cites(folder, request):
+    out = request.getfixturevalue(folder)
     checked = 0
     for answer in load(out, "expected.json"):
         facts = ClaimFacts.model_validate(answer["facts"])
@@ -151,3 +160,63 @@ def test_the_committed_samples_are_up_to_date(out):
             assert page_texts(path) == page_texts(committed[name]), name
         else:
             assert path.read_bytes() == committed[name].read_bytes(), name
+
+
+def test_the_committed_test_claims_are_up_to_date(cases):
+    fresh, committed = all_files(cases), all_files(CASES)
+    assert fresh.keys() == committed.keys()
+    for name, path in fresh.items():
+        if name.endswith(".pdf"):
+            assert page_texts(path) == page_texts(committed[name]), name
+        else:
+            assert path.read_bytes() == committed[name].read_bytes(), name
+
+
+def test_there_are_ten_test_claims_and_some_are_held_back(cases):
+    answers = load(cases, "expected.json")
+    assert len(answers) == 10
+    assert sum(answer.get("held_out", False) for answer in answers) == 3
+    assert {a["recommendation"] for a in answers} == {"approve", "reject", "review"}
+
+
+def test_samples_and_test_claims_share_nothing(out, cases):
+    """Loading both into one database must not look like fraud."""
+    for name, field in [
+        ("claimants.json", "id"),
+        ("claimants.json", "name"),
+        ("claimants.json", "phone"),
+        ("claimants.json", "bank_account"),
+        ("policies.json", "id"),
+        ("policies.json", "vehicle_reg"),
+        ("claims.json", "id"),
+        ("claims.json", "garage_id"),
+    ]:
+        values = [r[field] for folder in (out, cases) for r in load(folder, name)]
+        assert len(set(values)) == len(values), field
+
+
+def test_test_claims_say_what_their_answers_need(cases):
+    policies = by_id(load(cases, "policies.json"))
+    claims = by_id(load(cases, "claims.json"))
+    clauses = {
+        "covered_collision": "Section C1.",
+        "covered_over_limit": "Section C1.",
+        "covered_first_day": "Section C1.",
+        "below_deductible": "Section C1.",
+        "excluded_no_licence": "Exclusion E2.",
+        "excluded_wear": "Exclusion E3.",
+    }
+    for answer in load(cases, "expected.json"):
+        name = answer["scenario"]
+        claim = claims[answer["claim_id"]]
+        policy = policies[claim["policy_id"]]
+        active = policy["start_date"] <= claim["incident_date"] <= policy["end_date"]
+        assert active == (name not in ("expired", "not_started")), name
+        if name in clauses:
+            citation = answer["coverage"]["citations"][0]
+            pages = page_texts(cases / "pdfs" / citation["file"])
+            assert clauses[name] in pages[citation["page"] - 1], name
+        if name == "covered_over_limit":
+            assert answer["payable"] == policy["coverage_limit"] - policy["deductible"]
+        if name == "below_deductible":
+            assert answer["payable"] == 0

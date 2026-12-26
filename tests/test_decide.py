@@ -82,6 +82,12 @@ def test_the_same_value_found_twice_is_not_a_conflict():
     assert decide(facts(claimed_amount=twice), [], COVERED, CLEAN).recommendation == "approve"
 
 
+def test_a_reason_already_recorded_is_listed_once():
+    recorded = ["Missing: claimed amount.", "Missing: claimed amount."]
+    decision = decide(facts(claimed_amount=None), recorded, COVERED, CLEAN)
+    assert decision.reasons == ["Missing: claimed amount."]
+
+
 @pytest.mark.parametrize(
     ("state", "problems", "fraud"),
     [
@@ -156,15 +162,20 @@ def test_payable_amount(claimed, limit, deductible, payable):
     assert result == Decimal(payable)
 
 
-SAMPLES = Path(__file__).resolve().parents[1] / "data" / "samples" / "expected.json"
+ROOT = Path(__file__).resolve().parents[1]
+ANSWER_KEYS = [ROOT / "data" / "samples", ROOT / "evaluation" / "cases"]
 
 
 @pytest.mark.parametrize(
     "case",
-    json.loads(SAMPLES.read_text(encoding="utf-8")),
-    ids=lambda case: case["scenario"],
+    [
+        case
+        for folder in ANSWER_KEYS
+        for case in json.loads((folder / "expected.json").read_text(encoding="utf-8"))
+    ],
+    ids=lambda case: case["claim_id"],
 )
-def test_matches_the_sample_answer_key(case):
+def test_matches_the_answer_keys(case):
     coverage = case["coverage"] and CoverageResult.model_validate(case["coverage"])
     decision = decide(ClaimFacts.model_validate(case["facts"]), [], coverage, CLEAN)
     expected_payable = None if case["payable"] is None else Decimal(case["payable"])

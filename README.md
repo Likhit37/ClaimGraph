@@ -2,7 +2,7 @@
 
 An advisory system for motor insurance claims, using synthetic data only. `SPEC.md` says what it will do, and `CONCEPTS.md` explains it for beginners. Joining the project? Start with `docs/PARTNER_GUIDE.md`.
 
-**Status:** Stage 1 is done: the API stores claimants, policies and claims with their documents (`app/api/`). Nothing assesses a claim yet. Also working are the data models (`app/schemas/`), the database table definitions and the migration that creates them (`app/db/`, `migrations/`), PDF reading and chunking (`app/retrieval/`), their tests, the decision rules (`app/workflow/decide.py`), the local databases, a sample-data generator and a check that runs before each commit.
+**Status:** Stage 1 is done: the API stores claimants, policies and claims with their documents (`app/api/`). Nothing assesses a claim yet. Also working are the data models (`app/schemas/`), the database table definitions and the migration that creates them (`app/db/`, `migrations/`), PDF reading and chunking (`app/retrieval/`), their tests, the decision rules (`app/workflow/decide.py`), the explain step (`app/workflow/explain.py`), the local databases, a sample-data generator and a check that runs before each commit.
 
 ## Set up the project
 
@@ -66,7 +66,7 @@ uv run --env-file .env alembic upgrade head
 uv run python -m data.generator
 ```
 
-Writes five made-up claims to `data/samples/`: claimants, policies and claims as JSON, their PDFs, and the correct answers in `expected.json`.
+Writes five made-up claims to `data/samples/` to develop against, and ten test claims to `evaluation/cases/` to score against: claimants, policies and claims as JSON, their PDFs, and the correct answers in `expected.json`. Nothing scores the test claims yet.
 
 ## Lint and test
 
