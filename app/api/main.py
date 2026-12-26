@@ -79,12 +79,22 @@ def _sanitize_text(text: str) -> str:
     return cleaned.encode("utf-8", "replace").decode("utf-8")
 
 
-def _validate_text(value: str, field: str, *, max_len: int) -> str:
+def _reject_unsupported_chars(value: str, field: str) -> None:
     if "\x00" in value:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Field '{field}' contains unsupported characters.",
         )
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Field '{field}' contains unsupported characters.",
+        ) from exc
+
+
+def _validate_text(value: str, field: str, *, max_len: int) -> str:
     cleaned = value.strip()
     if not cleaned:
         raise HTTPException(
@@ -96,6 +106,7 @@ def _validate_text(value: str, field: str, *, max_len: int) -> str:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Field '{field}' exceeds {max_len} characters.",
         )
+    _reject_unsupported_chars(cleaned, field)
     return cleaned
 
 
@@ -104,18 +115,16 @@ def _validate_optional_text(
 ) -> str | None:
     if value is None:
         return None
-    if "\x00" in value:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Field '{field}' contains unsupported characters.",
-        )
     cleaned = value.strip()
     if len(cleaned) > max_len:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Field '{field}' exceeds {max_len} characters.",
         )
-    return cleaned or None
+    if not cleaned:
+        return None
+    _reject_unsupported_chars(cleaned, field)
+    return cleaned
 
 
 def _validate_amount(value: Decimal, field: str) -> Decimal:
@@ -134,6 +143,14 @@ def _validate_amount(value: Decimal, field: str) -> Decimal:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Field '{field}' exceeds the maximum allowed amount.",
         )
+    exponent = value.as_tuple().exponent
+    if not isinstance(exponent, int) or exponent < -2:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Field '{field}' must have at most two decimal places.",
+        )
+    if value == 0:
+        return Decimal("0.00")
     return value
 
 

@@ -24,6 +24,7 @@ def require_bearer_token(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Missing or invalid bearer token.",
+            headers={"WWW-Authenticate": "Bearer"},
         )
     if not hmac.compare_digest(
         credentials.credentials.encode("utf-8"),
@@ -32,4 +33,5 @@ def require_bearer_token(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid bearer token.",
+            headers={"WWW-Authenticate": "Bearer"},
         )

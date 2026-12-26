@@ -15,24 +15,35 @@ AUTH_HEADER = {"Authorization": "Bearer test-secret-token"}
 
 
 def _minimal_pdf_bytes(text: str = "Rear bumper collision covered.") -> bytes:
-    stream = f"BT /F1 12 Tf 72 720 Td ({text}) Tj ET".encode("latin-1")
+    return _multi_page_pdf_bytes([text])
+
+
+def _multi_page_pdf_bytes(pages: list[str]) -> bytes:
+    # Object 1: Catalog, Object 2: Pages, Object 3: Font,
+    # then (Page, Contents) pairs starting at object 4.
+    kids = " ".join(f"{4 + 2 * i} 0 R" for i in range(len(pages)))
     objs = [
         b"1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n",
-        b"2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n",
-        (
-            b"3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
-            b"/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >> endobj\n"
+        f"2 0 obj << /Type /Pages /Kids [{kids}] /Count {len(pages)} >> endobj\n".encode(
+            "latin-1"
         ),
-        (
-            b"4 0 obj << /Type /Font /Subtype /Type1 "
-            b"/BaseFont /Helvetica >> endobj\n"
-        ),
-        (
-            f"5 0 obj << /Length {len(stream)} >> stream\n".encode("latin-1")
+        b"3 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n",
+    ]
+    for i, text in enumerate(pages):
+        page_num = 4 + 2 * i
+        content_num = page_num + 1
+        stream = f"BT /F1 12 Tf 72 720 Td ({text}) Tj ET".encode("latin-1")
+        objs.append(
+            (
+                f"{page_num} 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+                f"/Resources << /Font << /F1 3 0 R >> >> /Contents {content_num} 0 R >> endobj\n"
+            ).encode("latin-1")
+        )
+        objs.append(
+            f"{content_num} 0 obj << /Length {len(stream)} >> stream\n".encode("latin-1")
             + stream
             + b"\nendstream endobj\n"
-        ),
-    ]
+        )
     out = bytearray(b"%PDF-1.4\n")
     offsets: list[int] = []
     for obj in objs:
@@ -49,6 +60,31 @@ def _minimal_pdf_bytes(text: str = "Rear bumper collision covered.") -> bytes:
         ).encode("latin-1")
     )
     return bytes(out)
+
+
+def _policy_form(**overrides: str) -> dict[str, str]:
+    base = {
+        "id": "P1",
+        "holder_id": "C1",
+        "vehicle_reg": "TS09AB1234",
+        "start_date": "2026-06-01",
+        "end_date": "2026-12-31",
+        "coverage_limit": "50000",
+        "deductible": "1000",
+    }
+    return {**base, **overrides}
+
+
+def _claim_form(**overrides: str) -> dict[str, str]:
+    base = {
+        "id": "CL1",
+        "policy_id": "P1",
+        "claimant_id": "C1",
+        "incident_date": "2026-07-01",
+        "claimed_amount": "12000",
+        "description": "Minor bumper dent.",
+    }
+    return {**base, **overrides}
 
 
 class _TrackingSession:
@@ -102,82 +138,216 @@ def test_401_on_every_protected_route(
     client, _ = tracked_client
     pdf = ("policy.pdf", _minimal_pdf_bytes(), "application/pdf")
 
-    assert client.post("/claimants", json={"id": "C1", "name": "A"}).status_code == 401
-    assert (
+    responses = [
+        client.post("/claimants", json={"id": "C1", "name": "A"}),
+        client.post(
+            "/claimants",
+            headers={"Authorization": "Basic dXNlcjpwYXNz"},
+            json={"id": "C1", "name": "A"},
+        ),
         client.post(
             "/policies",
-            data={
-                "id": "P1",
-                "holder_id": "C1",
-                "vehicle_reg": "TS09AB1234",
-                "start_date": "2026-01-01",
-                "end_date": "2026-12-31",
-                "coverage_limit": "50000",
-                "deductible": "1000",
-            },
+            data=_policy_form(),
             files={"file": pdf},
-        ).status_code
-        == 401
-    )
-    assert (
+        ),
         client.post(
             "/claims",
             data={"id": "CL1", "policy_id": "P1", "claimant_id": "C1"},
             files=[("files", pdf)],
-        ).status_code
-        == 401
-    )
+        ),
+    ]
+    for res in responses:
+        assert res.status_code == 401
+        assert res.headers.get("www-authenticate") == "Bearer"
 
 
-def test_non_ascii_bearer_token_returns_401_not_500(
+def test_non_ascii_and_wrong_bearer_token_return_401_with_header(
     tracked_client: tuple[TestClient, _TrackingSession],
 ) -> None:
     client, _ = tracked_client
-    res = client.post(
+    res_non_ascii = client.post(
         "/claimants",
         headers=[(b"authorization", b"Bearer t\xf3ken")],
         json={"id": "C1", "name": "Ravi"},
     )
-    assert res.status_code == 401
+    assert res_non_ascii.status_code == 401
+    assert res_non_ascii.headers.get("www-authenticate") == "Bearer"
+
+    res_wrong = client.post(
+        "/claimants",
+        headers={"Authorization": "Bearer wrong-token"},
+        json={"id": "C1", "name": "Ravi"},
+    )
+    assert res_wrong.status_code == 401
+    assert res_wrong.headers.get("www-authenticate") == "Bearer"
+
 
 def test_400_on_bad_claimant_inputs(
     tracked_client: tuple[TestClient, _TrackingSession],
 ) -> None:
-    client, _ = tracked_client
+    client, session = tracked_client
     bad_payloads = [
         {"id": "   ", "name": "Ravi"},
         {"id": "C" * 101, "name": "Ravi"},
         {"id": "C1\x00bad", "name": "Ravi"},
+        {"id": "   \x00   ", "name": "Ravi"},
         {"id": "C1", "name": "   "},
+        {"id": "C1", "name": "Ravi", "phone": "00000\x00111"},
+        {"id": "C1", "name": "Ravi", "bank_account": "ACCT\x001"},
     ]
     for payload in bad_payloads:
         res = client.post("/claimants", headers=AUTH_HEADER, json=payload)
         assert res.status_code == 400
+    assert session.committed == 0
 
 
-def test_400_on_impossible_policy_values(
+@pytest.mark.parametrize(
+    "raw_json",
+    [
+        b'{"id": "C1\\ud800", "name": "Ravi"}',
+        b'{"id": "C1", "name": "\\ud800"}',
+        b'{"id": "C1", "name": "   \\ud800   "}',
+        b'{"id": "C1", "name": "Ravi", "phone": "\\ud800"}',
+        b'{"id": "C1", "name": "Ravi", "bank_account": "\\udc00"}',
+    ],
+    ids=["id", "name", "padded-name", "phone", "bank-account"],
+)
+def test_claimant_lone_surrogates_return_400(
+    tracked_client: tuple[TestClient, _TrackingSession],
+    raw_json: bytes,
+) -> None:
+    client, session = tracked_client
+    res = client.post(
+        "/claimants",
+        headers={**AUTH_HEADER, "Content-Type": "application/json"},
+        content=raw_json,
+    )
+    assert res.status_code == 400
+    assert session.committed == 0
+
+
+def test_claimant_valid_unicode_and_surrogate_pair_emoji_accepted(
     tracked_client: tuple[TestClient, _TrackingSession],
 ) -> None:
-    client, _ = tracked_client
+    client, session = tracked_client
+    raw_json = b'{"id": "C-UNI", "name": "Asha \\u0936 \\ud83d\\ude97"}'
+    res = client.post(
+        "/claimants",
+        headers={**AUTH_HEADER, "Content-Type": "application/json"},
+        content=raw_json,
+    )
+    assert res.status_code == 201
+    assert res.json()["name"] == "Asha \u0936 \U0001f697"
+    assert session.committed == 1
+
+
+@pytest.mark.parametrize(
+    ("overrides", "expected_status"),
+    [
+        ({"end_date": "2026-01-01"}, 400),
+        ({"coverage_limit": "-10"}, 400),
+        ({"deductible": "-1"}, 400),
+        ({"coverage_limit": "99999999999999"}, 400),
+        ({"coverage_limit": "NaN"}, 422),
+        ({"deductible": "Infinity"}, 422),
+        ({"coverage_limit": "100.005"}, 400),
+        ({"coverage_limit": "100.000"}, 400),
+        ({"coverage_limit": "1e-3"}, 400),
+        ({"coverage_limit": "1e-20000"}, 400),
+        ({"coverage_limit": "0e-20000"}, 400),
+        ({"coverage_limit": "100.0000000000000000000000000000001"}, 400),
+        ({"deductible": "10.005"}, 400),
+        ({"deductible": "1e-20000"}, 400),
+    ],
+)
+def test_400_on_impossible_policy_values(
+    tracked_client: tuple[TestClient, _TrackingSession],
+    overrides: dict[str, str],
+    expected_status: int,
+) -> None:
+    client, session = tracked_client
     pdf = ("policy.pdf", _minimal_pdf_bytes(), "application/pdf")
-    base = {
-        "id": "P1",
-        "holder_id": "C1",
-        "vehicle_reg": "TS09AB1234",
-        "start_date": "2026-06-01",
-        "end_date": "2026-12-31",
-        "coverage_limit": "50000",
-        "deductible": "1000",
-    }
-    cases = [
-        {**base, "end_date": "2026-01-01"},
-        {**base, "coverage_limit": "-10"},
-        {**base, "deductible": "-1"},
-        {**base, "coverage_limit": "99999999999999"},
-    ]
-    for data in cases:
-        res = client.post("/policies", headers=AUTH_HEADER, data=data, files={"file": pdf})
-        assert res.status_code == 400
+    res = client.post(
+        "/policies",
+        headers=AUTH_HEADER,
+        data=_policy_form(**overrides),
+        files={"file": pdf},
+    )
+    assert res.status_code == expected_status, f"{overrides} -> {res.status_code}: {res.text}"
+    assert session.committed == 0
+
+
+@pytest.mark.parametrize(
+    ("amount", "expected"),
+    [
+        ("0", "0.00"),
+        ("-0", "0.00"),
+        ("0.00", "0.00"),
+        ("0e+20000", "0.00"),
+        ("100", "100"),
+        ("100.5", "100.5"),
+        ("100.00", "100.00"),
+        ("9999999999.99", "9999999999.99"),
+    ],
+)
+def test_valid_policy_amounts_accepted(
+    tracked_client: tuple[TestClient, _TrackingSession],
+    amount: str,
+    expected: str,
+) -> None:
+    client, session = tracked_client
+    pdf = ("policy.pdf", _minimal_pdf_bytes(), "application/pdf")
+    res = client.post(
+        "/policies",
+        headers=AUTH_HEADER,
+        data=_policy_form(coverage_limit=amount, deductible="0"),
+        files={"file": pdf},
+    )
+    assert res.status_code == 201, res.text
+    assert res.json()["coverage_limit"] == expected
+    assert session.committed == 1
+
+
+@pytest.mark.parametrize(
+    ("overrides", "expected_status"),
+    [
+        ({"id": "   "}, 400),
+        ({"id": "C" * 101}, 400),
+        ({"id": "CL1\x00bad"}, 400),
+        ({"policy_id": "   "}, 400),
+        ({"policy_id": "P1\x00bad"}, 400),
+        ({"claimant_id": "   "}, 400),
+        ({"claimant_id": "C1\x00bad"}, 400),
+        ({"garage_id": "G" * 101}, 400),
+        ({"garage_id": "GAR\x001"}, 400),
+        ({"description": "d" * 5001}, 400),
+        ({"description": "desc\x00bad"}, 400),
+        ({"claimed_amount": "-42000"}, 400),
+        ({"claimed_amount": "10000000000"}, 400),
+        ({"claimed_amount": "NaN"}, 422),
+        ({"claimed_amount": "Infinity"}, 422),
+        ({"claimed_amount": "42000.009"}, 400),
+        ({"claimed_amount": "42000.000"}, 400),
+        ({"claimed_amount": "1e-3"}, 400),
+        ({"claimed_amount": "1e-20000"}, 400),
+        ({"claimed_amount": "0e-20000"}, 400),
+    ],
+)
+def test_400_on_bad_claim_inputs(
+    tracked_client: tuple[TestClient, _TrackingSession],
+    overrides: dict[str, str],
+    expected_status: int,
+) -> None:
+    client, session = tracked_client
+    pdf = ("claim.pdf", _minimal_pdf_bytes(), "application/pdf")
+    res = client.post(
+        "/claims",
+        headers=AUTH_HEADER,
+        data=_claim_form(**overrides),
+        files=[("files", pdf)],
+    )
+    assert res.status_code == expected_status, f"{overrides} -> {res.status_code}: {res.text}"
+    assert session.committed == 0
 
 
 def test_413_and_rollback_on_oversized_pdf(
@@ -189,19 +359,144 @@ def test_413_and_rollback_on_oversized_pdf(
     res = client.post(
         "/policies",
         headers=AUTH_HEADER,
-        data={
-            "id": "P1",
-            "holder_id": "C1",
-            "vehicle_reg": "TS09AB1234",
-            "start_date": "2026-01-01",
-            "end_date": "2026-12-31",
-            "coverage_limit": "50000",
-            "deductible": "1000",
-        },
+        data=_policy_form(start_date="2026-01-01"),
         files={"file": ("big.pdf", b"x" * 64, "application/pdf")},
     )
     assert res.status_code == 413
     assert session.committed == 0
+    assert session.rolled_back == 1
+
+
+def test_policy_rollback_on_bad_pdf_and_integrity_error(
+    tracked_client: tuple[TestClient, _TrackingSession],
+) -> None:
+    client, session = tracked_client
+    bad_res = client.post(
+        "/policies",
+        headers=AUTH_HEADER,
+        data=_policy_form(),
+        files={"file": ("bad.pdf", b"not a pdf", "application/pdf")},
+    )
+    assert bad_res.status_code == 400
+    assert session.committed == 0
+    assert session.rolled_back == 1
+
+    session.fail_on_commit = True
+    dup_res = client.post(
+        "/policies",
+        headers=AUTH_HEADER,
+        data=_policy_form(),
+        files={"file": ("policy.pdf", _minimal_pdf_bytes(), "application/pdf")},
+    )
+    assert dup_res.status_code == 409
+    assert session.committed == 0
+    assert session.rolled_back == 2
+
+
+def test_claim_rollback_on_bad_pdf_oversized_pdf_and_integrity_error(
+    tracked_client: tuple[TestClient, _TrackingSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, session = tracked_client
+    good_pdf = ("first.pdf", _minimal_pdf_bytes(), "application/pdf")
+    bad_pdf = ("second.pdf", b"not a pdf", "application/pdf")
+    res_bad = client.post(
+        "/claims",
+        headers=AUTH_HEADER,
+        data=_claim_form(),
+        files=[("files", good_pdf), ("files", bad_pdf)],
+    )
+    assert res_bad.status_code == 400
+    assert session.committed == 0
+    assert session.rolled_back == 1
+
+    session.fail_on_commit = True
+    res_dup = client.post(
+        "/claims",
+        headers=AUTH_HEADER,
+        data=_claim_form(),
+        files=[("files", good_pdf)],
+    )
+    assert res_dup.status_code == 409
+    assert session.committed == 0
+    assert session.rolled_back == 2
+
+    session.fail_on_commit = False
+    monkeypatch.setattr(api_main, "MAX_PDF_BYTES", 32)
+    res_big = client.post(
+        "/claims",
+        headers=AUTH_HEADER,
+        data=_claim_form(),
+        files=[("files", ("big.pdf", b"x" * 64, "application/pdf"))],
+    )
+    assert res_big.status_code == 413
+    assert session.committed == 0
+    assert session.rolled_back == 3
+
+
+def test_pdf_page_limit_enforced_and_rolls_back(
+    tracked_client: tuple[TestClient, _TrackingSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, session = tracked_client
+    assert api_main.MAX_PDF_PAGES == 100
+    monkeypatch.setattr(api_main, "MAX_PDF_PAGES", 2)
+
+    ok_pdf = ("two_pages.pdf", _multi_page_pdf_bytes(["Page 1", "Page 2"]), "application/pdf")
+    res_ok = client.post(
+        "/policies",
+        headers=AUTH_HEADER,
+        data=_policy_form(),
+        files={"file": ok_pdf},
+    )
+    assert res_ok.status_code == 201
+    assert session.committed == 1
+    assert session.rolled_back == 0
+
+    too_many = (
+        "three_pages.pdf",
+        _multi_page_pdf_bytes(["Page 1", "Page 2", "Page 3"]),
+        "application/pdf",
+    )
+    res_bad = client.post(
+        "/policies",
+        headers=AUTH_HEADER,
+        data=_policy_form(),
+        files={"file": too_many},
+    )
+    assert res_bad.status_code == 400
+    assert session.committed == 1
+    assert session.rolled_back == 1
+
+
+def test_pdf_char_limit_enforced_and_rolls_back(
+    tracked_client: tuple[TestClient, _TrackingSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, session = tracked_client
+    assert api_main.MAX_PDF_CHARS == 500_000
+    monkeypatch.setattr(api_main, "MAX_PDF_CHARS", 20)
+
+    ok_pdf = ("exact.pdf", _minimal_pdf_bytes("a" * 20), "application/pdf")
+    res_ok = client.post(
+        "/policies",
+        headers=AUTH_HEADER,
+        data=_policy_form(),
+        files={"file": ok_pdf},
+    )
+    assert res_ok.status_code == 201
+    assert session.committed == 1
+    assert session.rolled_back == 0
+
+    over_pdf = ("over.pdf", _minimal_pdf_bytes("a" * 21), "application/pdf")
+    res_bad = client.post(
+        "/policies",
+        headers=AUTH_HEADER,
+        data=_policy_form(),
+        files={"file": over_pdf},
+    )
+    assert res_bad.status_code == 400
+    assert session.committed == 1
     assert session.rolled_back == 1
 
 
