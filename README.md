@@ -66,7 +66,7 @@ uv run --env-file .env alembic upgrade head
 uv run python -m data.generator
 ```
 
-Writes five made-up claims to `data/samples/`: claimants, policies and claims as JSON, their PDFs, and the correct answers in `expected.json`.
+Writes five made-up claims to `data/samples/` to develop against, and ten test claims to `evaluation/cases/` to score against: claimants, policies and claims as JSON, their PDFs, and the correct answers in `expected.json`. Nothing scores the test claims yet.
 
 ## Lint and test
 
