@@ -42,7 +42,7 @@ def fact_problems(facts: ClaimFacts) -> tuple[list[str], list[Citation]]:
     found: list[str] = []
     disputed: list[Citation] = []
     for name in NEEDED:
-        if not getattr(facts, name):
+        if not any(_says_something(item.value) for item in getattr(facts, name)):
             found.append(f"Missing: {name.replace('_', ' ')}.")
     for name in LISTED:
         seen = getattr(facts, name)
@@ -52,10 +52,15 @@ def fact_problems(facts: ClaimFacts) -> tuple[list[str], list[Citation]]:
     return found, disputed
 
 
+def _says_something(value: object) -> bool:
+    """A dash or an invisible character is a blank box, not a value."""
+    return any(character.isalnum() for character in str(value))
+
+
 def _comparable(name: str, value: object) -> object:
     """A vehicle number is the same number however it is spaced or capitalised."""
     if name == "vehicle_reg":
-        return SEPARATORS.sub("", str(value)).casefold()
+        return SEPARATORS.sub("", str(value)).lower()
     return value
 
 

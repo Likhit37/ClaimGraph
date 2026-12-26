@@ -8,7 +8,7 @@ Found by testing (`docs/testing/2026-12-26-report.md`):
 - **M8:** `XX00 AB 1234` and `XX00AB1234` counted as two different vehicles.
 
 ## Required facts
-Policy number, claimant name and vehicle number are now required, like the dates and amounts. If one is missing the result is `review`. The garage and the description stay optional.
+Policy number, claimant name and vehicle number are now required, like the dates and amounts. If one is missing the result is `review`. The garage and the description stay optional. A value with no letter or digit, such as a dash, counts as missing. Words such as `N/A` or `unknown` are still accepted as values: the rules do not keep a list of them, so the step that reads the documents should leave such a fact empty.
 
 ## Vehicle numbers
 | Option | For | Against |

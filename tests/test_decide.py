@@ -103,6 +103,28 @@ def test_two_different_vehicle_numbers_are_a_conflict(other):
     assert decision.reasons == ["The documents disagree on vehicle reg."]
 
 
+@pytest.mark.parametrize("name", ["policy_id", "claimant_name", "vehicle_reg"])
+@pytest.mark.parametrize(
+    "blank",
+    ["-", "\u2014", "\u200b", ["-", "--"], ["-", "- -"]],
+    ids=["hyphen", "dash", "invisible", "two hyphens", "spaced hyphens"],
+)
+def test_a_value_with_no_letter_or_digit_counts_as_missing(name, blank):
+    decision = decide(facts(**{name: blank}), [], COVERED, CLEAN)
+    assert decision.recommendation == "review"
+    assert decision.reasons[0] == f"Missing: {name.replace('_', ' ')}."
+
+
+def test_an_amount_of_zero_is_not_missing():
+    decision = decide(facts(deductible=Decimal(0)), [], COVERED, CLEAN)
+    assert decision.recommendation == "approve"
+
+
+def test_letters_that_only_sound_alike_are_different_vehicles():
+    both = ["AB1\u00df", "AB1SS"]
+    assert decide(facts(vehicle_reg=both), [], COVERED, CLEAN).recommendation == "review"
+
+
 def test_other_facts_must_match_exactly():
     both = ["POL-1", "POL1"]
     assert decide(facts(policy_id=both), [], COVERED, CLEAN).recommendation == "review"

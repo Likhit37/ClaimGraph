@@ -98,3 +98,4 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** wrote failing tests for M3 and M8, fixed both in `app/workflow/decide.py`, and put the fact check in one function
 - **We decided:** which three facts identify a claim, and that only vehicle numbers are compared loosely
 - **Mistakes and how they were caught:** the first idea changed only the decision rules; reading pull request 33 showed its validate step would still have flagged the vehicle number
+- **Also caught:** the first fix let two vehicle numbers made only of dashes match each other and be approved; a separate AI reviewer found it before the merge
