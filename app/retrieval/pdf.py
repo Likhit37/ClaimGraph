@@ -1,7 +1,11 @@
 import hashlib
 import io
+import multiprocessing
+from collections.abc import Callable
 from dataclasses import dataclass
+from multiprocessing.connection import Connection
 from pathlib import Path
+from typing import Any
 
 from pypdf import PdfReader
 
@@ -121,3 +125,91 @@ def parse_pdf_file(
         chunk_size=chunk_size,
         chunk_overlap=chunk_overlap,
     )
+
+DEFAULT_PARSE_TIMEOUT_SECONDS = 15.0
+
+
+class PDFParseTimeoutError(TimeoutError):
+    """Raised when PDF parsing exceeds the configured time limit."""
+
+
+class PDFPageLimitError(ValueError):
+    """Raised when a PDF has more pages than allowed."""
+
+
+def _parse_pdf_worker(
+    pdf_bytes: bytes,
+    filename: str,
+    chunk_size: int,
+    chunk_overlap: int,
+    max_pages: int | None,
+    conn: Connection,
+) -> None:
+    try:
+        total_pages = len(PdfReader(io.BytesIO(pdf_bytes)).pages)
+        if max_pages is not None and total_pages > max_pages:
+            conn.send(("page_limit", f"PDF '{filename}' exceeds {max_pages} pages."))
+            return
+        parsed = parse_pdf_bytes(
+            pdf_bytes=pdf_bytes,
+            filename=filename,
+            chunk_size=chunk_size,
+            chunk_overlap=chunk_overlap,
+        )
+        conn.send(("ok", (total_pages, parsed)))
+    except Exception as exc:  # noqa: BLE001
+        conn.send(("error", f"{type(exc).__name__}: {exc}"))
+    finally:
+        conn.close()
+
+
+def parse_pdf_bytes_with_timeout(
+    pdf_bytes: bytes,
+    filename: str,
+    *,
+    timeout_seconds: float = DEFAULT_PARSE_TIMEOUT_SECONDS,
+    max_pages: int | None = None,
+    chunk_size: int = 800,
+    chunk_overlap: int = 150,
+    _worker: Callable[..., Any] = _parse_pdf_worker,
+) -> tuple[int, ParsedDocument]:
+    """Parse PDF bytes in an isolated child process with a hard wall-clock timeout."""
+    ctx = multiprocessing.get_context("spawn")
+    parent_conn, child_conn = ctx.Pipe(duplex=False)
+    proc = ctx.Process(
+        target=_worker,
+        args=(pdf_bytes, filename, chunk_size, chunk_overlap, max_pages, child_conn),
+    )
+    proc.start()
+    child_conn.close()
+
+    try:
+        if not parent_conn.poll(timeout_seconds):
+            proc.terminate()
+            proc.join(timeout=2.0)
+            if proc.is_alive():
+                proc.kill()
+                proc.join(timeout=2.0)
+            raise PDFParseTimeoutError(
+                f"PDF '{filename}' exceeded the {timeout_seconds:g}s parse time limit."
+            )
+        try:
+            status_tag, payload = parent_conn.recv()
+        except EOFError as exc:
+            proc.join(timeout=2.0)
+            raise ValueError(
+                f"PDF parser exited unexpectedly (code {proc.exitcode})."
+            ) from exc
+    finally:
+        parent_conn.close()
+        if proc.is_alive():
+            proc.join(timeout=2.0)
+            if proc.is_alive():
+                proc.kill()
+                proc.join(timeout=2.0)
+
+    if status_tag == "ok":
+        return payload
+    if status_tag == "page_limit":
+        raise PDFPageLimitError(payload)
+    raise ValueError(payload)

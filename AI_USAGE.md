@@ -68,3 +68,9 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** fixed repeated reasons, wrote 10 test claims with their answers, drafted the explain step and had it reviewed
 - **We decided:** Likhit joins the workflow steps later; the explain step waits for a decision
 - **Mistakes and how they were caught:** the check on the model's rewording accepted reversed meanings, and one test claim had a repair estimate for a missing car; both found by the AI reviewers before merging
+
+## 2026-12-26 · Abhinav · Subprocess PDF parse timeout (`fix/pdf-parse-timeout`)
+- **Tool:** Gemini
+- **AI did:** helped add `parse_pdf_bytes_with_timeout` using `multiprocessing` (`spawn` + `Pipe.poll`), wired `408 Request Timeout` handling into `app/api/main.py`, and wrote `tests/test_pdf_timeout.py`
+- **We decided:** isolate `pypdf` parsing in a spawned child process with a 15s default timeout and terminate/kill stalled workers so slow or malformed PDFs cannot stall API threads
+- **Mistakes and how they were caught:** using `proc.join(timeout)` before `Pipe.recv()` can deadlock on large PDFs; avoided by polling the pipe with the timeout first

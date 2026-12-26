@@ -1,24 +1,28 @@
 from datetime import date
 from decimal import Decimal
-from io import BytesIO
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, status
 from pydantic import BaseModel
-from pypdf import PdfReader
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.auth import require_bearer_token
 from app.db.models import Chunk, Claim, Claimant, Document, Policy
 from app.db.session import get_db
-from app.retrieval.pdf import parse_pdf_bytes
+from app.retrieval.pdf import (
+    DEFAULT_PARSE_TIMEOUT_SECONDS,
+    PDFPageLimitError,
+    PDFParseTimeoutError,
+    parse_pdf_bytes_with_timeout,
+)
 
 app = FastAPI(title="ClaimGraph API", version="0.1.0")
 
 MAX_PDF_BYTES = 10 * 1024 * 1024
 MAX_PDF_PAGES = 100
 MAX_PDF_CHARS = 500_000
+PDF_PARSE_TIMEOUT_SECONDS = DEFAULT_PARSE_TIMEOUT_SECONDS
 
 
 # =============================================================================
@@ -98,15 +102,22 @@ def _parse_and_store_pdf(
             detail=f"PDF '{filename}' exceeds the 10 MB limit.",
         )
     try:
-        total_pages = len(PdfReader(BytesIO(pdf_bytes)).pages)
-        if total_pages > MAX_PDF_PAGES:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"PDF '{filename}' exceeds {MAX_PDF_PAGES} pages.",
-            )
-        parsed = parse_pdf_bytes(pdf_bytes, filename=filename)
-    except HTTPException:
-        raise
+        total_pages, parsed = parse_pdf_bytes_with_timeout(
+            pdf_bytes,
+            filename=filename,
+            timeout_seconds=PDF_PARSE_TIMEOUT_SECONDS,
+            max_pages=MAX_PDF_PAGES,
+        )
+    except PDFParseTimeoutError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_408_REQUEST_TIMEOUT,
+            detail=str(exc),
+        ) from exc
+    except PDFPageLimitError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
