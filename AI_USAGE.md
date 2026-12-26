@@ -207,3 +207,9 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** connected extract, validate and coverage to the run routes, changed the model to `gemini-3.5-flash-lite`, and ran test claims 2001, 2005, 2007 and 2010 with real Gemini on synthetic data (4 of 4 as expected)
 - **We decided:** to use a model with a larger free daily limit, and to let the key be used through `--env-file .env` without being shown
 - **Mistakes and how they were caught:** Claude Code had said Gemini was never used successfully; AI Studio's usage panel showed earlier requests
+
+## 2026-12-26 · Likhit · Scoring script and first report
+- **Tool:** Claude Code (overnight, unattended)
+- **AI did:** wrote `evaluation/run.py` and `scoring.py` and ran the 10 test claims with `gemini-3.5-flash-lite`: 10 of 10
+- **We decided:** to keep reports in `evaluation/reports/`
+- **Mistakes and how they were caught:** none found
