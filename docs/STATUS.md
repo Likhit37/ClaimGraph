@@ -1,5 +1,5 @@
 # Project status
-Last updated: 2026-12-25
+Last updated: 2026-12-26
 
 ## Done
 - Stage 0: repository, commit check, `main` protected, partner set up
@@ -9,13 +9,13 @@ Last updated: 2026-12-25
 ## In progress
 **Likhit:** review the partner's next pull requests
 
-**Partner:** the API, the last Stage 1 item. Pull request 4 (search) is ready apart from log entries and waits for Stage 1
+**Partner:** fix the freeze in pull request 32 (API, the last Stage 1 item). Pull requests 4 and 33 are drafts and wait for Stage 1
 
 ## Blocked
 - Nothing
 
 ## Next
-1. Partner: the API routes. Then Stage 1 is done
+1. Partner: the API fix. Then merge 32, and Stage 1 is done
 2. Stage 2: embeddings, workflow, first 10 test claims
 
 There is no runnable application yet.
