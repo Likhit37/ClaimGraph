@@ -26,3 +26,7 @@ testpaths = ["tests"]
 dev = [
     "pytest>=9.2.0",
 ]
+
+[tool.ruff.lint.isort]
+# Always our own code, also for modules that only exist on an unmerged branch.
+known-first-party = ["app"]
