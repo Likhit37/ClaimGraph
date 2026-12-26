@@ -147,8 +147,9 @@ def parse_pdf_file(
 
 DEFAULT_PARSE_TIMEOUT_SECONDS = 15.0
 DEFAULT_QUEUE_WAIT_SECONDS = 5.0
+DEFAULT_STARTUP_TIMEOUT_SECONDS = 10.0
 DEFAULT_PARSE_POOL_SIZE = 4
-DEFAULT_MAX_WAITING = 64
+DEFAULT_MAX_WAITING = 16
 
 
 class PDFParseTimeoutError(TimeoutError):
@@ -244,6 +245,7 @@ def _pdf_pool_worker_main(conn: Connection, guard_conn: Connection) -> None:
     watcher = threading.Thread(target=_watch_parent, args=(guard_conn,), daemon=True)
     watcher.start()
     try:
+        conn.send(("ready", None))
         while True:
             try:
                 job = conn.recv()
@@ -348,6 +350,15 @@ class _WorkerHandle:
             raise
         child_conn.close()
         guard_child.close()
+        try:
+            if not self.conn.poll(DEFAULT_STARTUP_TIMEOUT_SECONDS):
+                raise TimeoutError("PDF parser worker did not report ready in time.")
+            ready_tag, _ = self.conn.recv()
+            if ready_tag != "ready":
+                raise RuntimeError(f"Unexpected worker ready tag: {ready_tag!r}")
+        except Exception:
+            self.close(graceful=False)
+            raise
 
     @property
     def pid(self) -> int | None:
@@ -423,6 +434,7 @@ class _PDFWorkerPool:
         *,
         timeout_seconds: float,
         wait_timeout_seconds: float | None = None,
+        parse_elapsed_out: list[float] | None = None,
         max_pages: int | None,
         max_chars: int | None,
         chunk_size: int,
@@ -446,8 +458,9 @@ class _PDFWorkerPool:
                         "PDF parsing is temporarily unavailable."
                     ) from exc
 
-            # Start the parse clock only after a worker is acquired and ready.
-            parse_deadline = time.monotonic() + timeout_seconds
+            # Start the parse clock only after a worker is acquired and reported ready.
+            parse_started = time.monotonic()
+            parse_deadline = parse_started + timeout_seconds
 
             job = (pdf_bytes, filename, chunk_size, chunk_overlap, max_pages, max_chars)
             try:
@@ -477,6 +490,8 @@ class _PDFWorkerPool:
                     "PDF parsing is temporarily unavailable."
                 ) from exc
 
+            if parse_elapsed_out is not None:
+                parse_elapsed_out.append(max(0.0, time.monotonic() - parse_started))
             healthy = True
             return _decode_worker_reply(status_tag, payload, filename=filename)
         finally:
@@ -564,6 +579,7 @@ def parse_pdf_bytes_with_timeout(
     *,
     timeout_seconds: float = DEFAULT_PARSE_TIMEOUT_SECONDS,
     wait_timeout_seconds: float | None = None,
+    parse_elapsed_out: list[float] | None = None,
     max_pages: int | None = None,
     max_chars: int | None = None,
     chunk_size: int = 800,
@@ -572,7 +588,8 @@ def parse_pdf_bytes_with_timeout(
 ) -> tuple[int, ParsedDocument]:
     """Parse PDF bytes in an isolated child process with a hard wall-clock timeout."""
     if _worker is not None:
-        return _parse_with_one_off_worker(
+        started = time.monotonic()
+        result = _parse_with_one_off_worker(
             pdf_bytes,
             filename,
             timeout_seconds=timeout_seconds,
@@ -581,11 +598,15 @@ def parse_pdf_bytes_with_timeout(
             chunk_overlap=chunk_overlap,
             worker_fn=_worker,
         )
+        if parse_elapsed_out is not None:
+            parse_elapsed_out.append(max(0.0, time.monotonic() - started))
+        return result
     return _DEFAULT_POOL.parse(
         pdf_bytes,
         filename,
         timeout_seconds=timeout_seconds,
         wait_timeout_seconds=wait_timeout_seconds,
+        parse_elapsed_out=parse_elapsed_out,
         max_pages=max_pages,
         max_chars=max_chars,
         chunk_size=chunk_size,

@@ -75,7 +75,7 @@ Following lines like these is awkward in tables and natural in a graph. That is 
 ## 6. Workflow and agents
 **Workflow:** steps in a fixed order, like a factory line.
 
-**LangGraph:** a Python kit for building that line (`app/workflow/`). Each step is a **node**. The **state** is the case folder passed from step to step.
+**LangGraph:** a Python kit for building that line (`app/workflow/`). Each step is a **node**. The **state** is the case folder passed from step to step. Installed (`docs/decisions/2026-12-26-langgraph.md`); the steps are joined in `app/workflow/pipeline.py`, with extract, validate and coverage passed in; nothing in the app runs it yet.
 
 **Agent:** an LLM that chooses its own next action. Only our investigation step works this way, like a detective deciding what to check next.
 
@@ -132,7 +132,8 @@ A warning sign is called a **flag**. It means "look at this", never "this person
 | reportlab | A tool that writes PDF files from code | Makes the sample policies and claim forms. **Built** (`data/generator.py`) |
 | pypdf | A tool that reads text out of PDF files | Reads claim documents (`app/retrieval/`). Also lets tests confirm each fact is on the page we say. **Built** (`tests/test_generator.py`) |
 | Decision rules | A fixed checklist, applied in order, that turns the findings into approve, reject or ask a human | The same findings always give the same answer, and no AI decides. A claim that does not name its policy, person and vehicle goes to a person. **Built** (`app/workflow/decide.py`) |
-| Explain step | Adds the findings and page numbers to the reasons for a decision, so a person can check them | Plain code, so the words cannot disagree with the decision. **Built** (`app/workflow/explain.py`); nothing runs it yet |
+| Explain step | Adds the findings and page numbers to the reasons for a decision, so a person can check them | Plain code, so the words cannot disagree with the decision. **Built** (`app/workflow/explain.py`) |
+| Investigate placeholder | A stand-in for the step that will look for suspicious links | It checks nothing yet, so "nothing was flagged" means "not checked" until Stage 3 replaces it. **Built** (`app/workflow/investigate.py`) |
 | CI (GitHub Actions) | A robot that reruns the tests after each upload | Catches breakage early. **Built** (`.github/workflows/ci.yml`) |
 | Streamlit | A kit for making simple web pages in Python | The demo screen (`ui/`) |
 | Claude Code | An AI assistant that writes code with you | Helps Likhit build this, following `CLAUDE.md` |

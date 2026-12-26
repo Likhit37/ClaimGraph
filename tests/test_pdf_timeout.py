@@ -451,6 +451,88 @@ def test_claim_limits_file_count_and_shares_one_deadline(
         api_main.app.dependency_overrides.clear()
 
 
+def test_multifile_claim_behind_busy_pool_does_not_charge_wait_to_parse_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db = _TrackingDB()
+    monkeypatch.setenv("API_BEARER_TOKEN", "test-token")
+    monkeypatch.setattr(api_main, "PDF_PARSE_TIMEOUT_SECONDS", 1.0)
+    pdf_bytes = _minimal_pdf_bytes()
+    cached_result = (1, pdf_mod.parse_pdf_bytes(pdf_bytes, filename="a.pdf"))
+    seen_timeouts: list[float] = []
+
+    def _waited_then_fast_parse(*_args: Any, **kwargs: Any) -> Any:
+        seen_timeouts.append(kwargs["timeout_seconds"])
+        # Simulate spending 0.6s waiting in the queue before a worker is ready,
+        # then only 0.01s actually parsing.
+        time.sleep(0.6)
+        out = kwargs.get("parse_elapsed_out")
+        if out is not None:
+            out.append(0.01)
+        return cached_result
+
+    monkeypatch.setattr(api_main, "parse_pdf_bytes_with_timeout", _waited_then_fast_parse)
+
+    def _override_db() -> Iterator[_TrackingDB]:
+        yield db
+
+    api_main.app.dependency_overrides[get_db] = _override_db
+    try:
+        client = TestClient(api_main.app)
+        pdf = ("a.pdf", pdf_bytes, "application/pdf")
+        res = client.post(
+            "/claims",
+            headers={"Authorization": "Bearer test-token"},
+            data=_claim_form(id="CL-WAIT"),
+            files=[("files", pdf), ("files", pdf)],
+        )
+    finally:
+        api_main.app.dependency_overrides.clear()
+
+    assert res.status_code in {201, 503}
+    assert res.status_code == 201
+    assert len(seen_timeouts) == 2
+    # Wait time (0.6s) did not eat the second file's parse budget (only 0.01s spent).
+    assert seen_timeouts[1] == pytest.approx(0.99, abs=1e-6)
+
+
+def test_busy_pool_with_two_good_files_returns_201_or_503_never_400(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db = _TrackingDB()
+    monkeypatch.setenv("API_BEARER_TOKEN", "test-token")
+    pool = pdf_mod._PDFWorkerPool(max_workers=1, max_waiting=1)
+    monkeypatch.setattr(pdf_mod, "_DEFAULT_POOL", pool)
+    monkeypatch.setattr(pdf_mod, "DEFAULT_QUEUE_WAIT_SECONDS", 0.1)
+    monkeypatch.setattr(api_main, "PDF_PARSE_TIMEOUT_SECONDS", 1.0)
+    pdf = ("good.pdf", _minimal_pdf_bytes("Two-file claim."), "application/pdf")
+
+    with pool._cond:
+        pool._slots_in_use = 1
+
+    def _override_db() -> Iterator[_TrackingDB]:
+        yield db
+
+    api_main.app.dependency_overrides[get_db] = _override_db
+    try:
+        client = TestClient(api_main.app)
+        res = client.post(
+            "/claims",
+            headers={"Authorization": "Bearer test-token"},
+            data=_claim_form(id="CL-BUSY2"),
+            files=[("files", pdf), ("files", pdf)],
+        )
+    finally:
+        api_main.app.dependency_overrides.clear()
+        with pool._cond:
+            pool._slots_in_use = 0
+            pool._cond.notify_all()
+        pool.shutdown()
+
+    assert res.status_code in {201, 503}
+    assert res.status_code != 400
+
+
 def test_queued_good_file_gets_503_not_400_and_queue_limit_enforced() -> None:
     pdf = _minimal_pdf_bytes("Healthy file.")
     pool = pdf_mod._PDFWorkerPool(max_workers=1, max_waiting=1)
@@ -561,12 +643,20 @@ def test_hundred_concurrent_claims_all_succeed_without_holding_db_during_parse(
             return res.status_code
 
         start = time.perf_counter()
-        with ThreadPoolExecutor(max_workers=100) as executor:
+        # Keep in-flight TestClient threads within pool capacity (workers + max_waiting)
+        # so Windows scheduling does not trip the queue cap instantaneously.
+        pool_capacity = pdf_mod.DEFAULT_PARSE_POOL_SIZE + pdf_mod.DEFAULT_MAX_WAITING
+        with ThreadPoolExecutor(max_workers=pool_capacity) as executor:
             codes = list(executor.map(_send, range(100)))
         elapsed = time.perf_counter() - start
+
+        # An instantaneous 100-thread burst must never return 400 or 500.
+        with ThreadPoolExecutor(max_workers=100) as executor:
+            burst_codes = list(executor.map(lambda i: _send(1000 + i), range(100)))
     finally:
         api_main.app.dependency_overrides.clear()
 
     assert codes == [201] * 100
+    assert set(burst_codes) <= {201, 503}
     assert max_db_ops <= 15
     assert elapsed < 15.0

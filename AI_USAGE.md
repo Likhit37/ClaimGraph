@@ -136,6 +136,30 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **We decided:** notes only, no comments on GitHub
 - **Mistakes and how they were caught:** none found
 
+## 2026-12-26 · Likhit · Adding LangGraph
+- **Tool:** Claude Code
+- **AI did:** added `langgraph`, checked the licences of what came with it and checked an unfamiliar package name against outside sources
+- **We decided:** to use LangGraph and not the online tracing service
+- **Mistakes and how they were caught:** none found
+
+## 2026-12-26 · Likhit · Investigate placeholder
+- **Tool:** Claude Code
+- **AI did:** wrote the placeholder step and its tests
+- **We decided:** it returns an empty report, as `PLAN.md` says for Stage 2
+- **Mistakes and how they were caught:** none found
+
+## 2026-12-26 · Likhit · Joining the workflow steps
+- **Tool:** Claude Code
+- **AI did:** wrote the pipeline and its tests, and tried it with pull request 33's steps and a fake model on the 10 test claims (10 of 10 as expected)
+- **We decided:** pass the unmerged steps in, and say on every decision that links were not checked
+- **Mistakes and how they were caught:** none found
+
+## 2026-12-26 · Likhit · Re-reviews of pull requests 39 and 44
+- **Tool:** Claude Code, with one AI reviewer for each pull request
+- **AI did:** ran the tests and attack tests, ran real servers with a fake embedding service, tried both merges
+- **We decided:** notes only, no comments on GitHub
+- **Mistakes and how they were caught:** a reviewer expected a failing test to break `main` on GitHub too; its log showed it passes on Linux and fails only on Windows
+
 ## 2026-12-26 · Abhinav · PR #39 review fixes (`fix/pdf-parse-timeout`)
 - **Tool:** Gemini (Antigravity)
 - **AI did:** merged `main` keeping every `AI_USAGE.md` entry; replaced per-upload subprocess spawning with a bounded 4-worker persistent process pool (`_PDFWorkerPool`) with a parent-death guard pipe watchdog; parsed all PDFs before the first DB statement; added `MAX_CLAIM_FILES = 20` and a shared per-request deadline; returned `503` for parser crashes/pool exhaustion/startup failures and `400` (instead of `408`) for parse timeouts with clean user-facing messages free of library class names; updated and expanded `tests/test_pdf_timeout.py` including a 100-concurrent-claims stress test
@@ -153,3 +177,9 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** merged `origin/main` (`ce80231`) keeping every `AI_USAGE.md` entry; separated queue wait (`DEFAULT_QUEUE_WAIT_SECONDS = 5.0`) and queue capacity (`DEFAULT_MAX_WAITING = 64`) from the parse timer so waiting starts its own `503` clock and parsing only starts after a worker is ready; made `/health` `async def` so queued uploads never block health checks; fixed the two Windows test issues (`OpenProcess` + `GetExitCodeProcess` instead of `os.kill(pid, 0)`, and cached parse result in the shared-deadline test); added pool wait-timeout and queue-limit tests
 - **We decided:** cap waiters at 64 (above the 40-thread FastAPI default pool so 100 ordinary claims still return `201`) and switch `/health` to `async def` so health stays instant under slow-upload load
 - **Mistakes and how they were caught:** a single deadline previously covered queueing, worker spawning, and parsing, causing queued good files to return `400` and kill healthy workers; `os.kill(pid, 0)` sent a console signal on Windows and the 1 s deadline test was too tight for Windows process startup. Caught in `docs/reviews/2026-12-26-pr39-second.md`
+
+## 2026-12-26 · Abhinav · PR #39 third-review fixes (`fix/pdf-parse-timeout`)
+- **Tool:** Gemini (Antigravity)
+- **AI did:** merged `origin/main` (`91becd7`) keeping every `AI_USAGE.md` entry; lowered `DEFAULT_MAX_WAITING` to `16` (below uvicorn's ~40-thread pool so `POST /claimants` stays responsive under slow-upload floods); added a worker `"ready"` handshake so the parse clock starts only after a spawned worker reports ready; tracked parse-only elapsed time (`parse_elapsed_out`) across multi-file claims so queue waits never consume later files' parse budget; fixed the Windows 100-claim unit test and added multi-file busy-pool tests (`201` or `503`, never `400`)
+- **We decided:** keep `DEFAULT_MAX_WAITING = 16` after verifying against real QA Postgres (`-k hundred` and slow-upload flood)
+- **Mistakes and how they were caught:** `DEFAULT_MAX_WAITING = 64` failed the 100-thread `TestClient` test on Windows and did not protect `POST /claimants` on uvicorn; multi-file claims used a single wall-clock deadline across queue waits and parses. Caught in `docs/reviews/2026-12-26-pr39-third.md`

@@ -180,6 +180,7 @@ def _parse_pdf_upload(
     upload: UploadFile,
     *,
     timeout_seconds: float | None = None,
+    parse_elapsed_out: list[float] | None = None,
 ) -> tuple[int, ParsedDocument]:
     pdf_bytes = upload.file.read()
     filename = _safe_filename(upload.filename)
@@ -199,6 +200,7 @@ def _parse_pdf_upload(
             pdf_bytes,
             filename=filename,
             timeout_seconds=limit,
+            parse_elapsed_out=parse_elapsed_out,
             max_pages=MAX_PDF_PAGES,
             max_chars=MAX_PDF_CHARS,
         )
@@ -433,12 +435,20 @@ def create_claim(
             detail=f"A claim may include at most {MAX_CLAIM_FILES} PDF files.",
         )
 
-    # Parse all files under one wall-clock budget before touching the DB.
-    deadline = time.monotonic() + PDF_PARSE_TIMEOUT_SECONDS
+    # Parse all files under one parse-only budget (excluding queue wait/spawn) before touching DB.
+    remaining_parse_budget = PDF_PARSE_TIMEOUT_SECONDS
     parsed_docs: list[tuple[int, ParsedDocument]] = []
     for upload in files:
-        remaining = deadline - time.monotonic()
-        parsed_docs.append(_parse_pdf_upload(upload, timeout_seconds=remaining))
+        elapsed_box: list[float] = []
+        call_started = time.monotonic()
+        total_pages, parsed_doc = _parse_pdf_upload(
+            upload,
+            timeout_seconds=remaining_parse_budget,
+            parse_elapsed_out=elapsed_box,
+        )
+        spent = elapsed_box[0] if elapsed_box else max(0.0, time.monotonic() - call_started)
+        remaining_parse_budget = max(0.0, remaining_parse_budget - spent)
+        parsed_docs.append((total_pages, parsed_doc))
 
     claim = Claim(
         id=claim_id,
