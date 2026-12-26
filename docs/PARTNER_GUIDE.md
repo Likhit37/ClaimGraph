@@ -15,7 +15,7 @@ Read in this order: `CONCEPTS.md` (plain-language ideas), `SPEC.md` (what to bui
 - GitHub runs tests, lint and a secret scan on every pull request.
 - `main` is protected.
 
-**Stage 1, foundation: partly done.**
+**Stage 1, foundation: done on 26 December.**
 
 | Item in `PLAN.md` | State |
 |---|---|
@@ -25,11 +25,11 @@ Read in this order: `CONCEPTS.md` (plain-language ideas), `SPEC.md` (what to bui
 | Shared libraries | Done (your pull request 16) |
 | Database tables | Done (your pull request 2) |
 | Database migration | Done (your pull request 24) |
-| API with bearer token and `POST` routes | Yours. Not started |
+| API with bearer token and `POST` routes | Done (your pull request 32) |
 | PDF parsing and page-aware chunks | Done (your pull request 3). Follow-ups done (pull request 25) |
 | GitHub Actions for lint and tests | Done, in `.github/workflows/ci.yml` |
 
-Stage 1 is finished when a sample policy and claim can be stored and the GitHub checks pass. There is no runnable application yet.
+Checked on `main`: all the sample data goes in through the API and the GitHub checks pass. Nothing assesses a claim yet.
 
 **Stage 2:** the decision rules were written early, in `app/workflow/decide.py`.
 
@@ -141,13 +141,15 @@ Since 25 December, review feedback is in `docs/reviews/` instead of comments on 
 | [24](https://github.com/Likhit37/ClaimGraph/pull/24), migration | Merged |
 | [25](https://github.com/Likhit37/ClaimGraph/pull/25), PDF fixes | Merged |
 | [28](https://github.com/Likhit37/ClaimGraph/pull/28), API libraries | Merged |
-| [4](https://github.com/Likhit37/ClaimGraph/pull/4), search | Changes done. Waits for Stage 1: `docs/reviews/2026-12-25-pr4-search.md` |
-| [32](https://github.com/Likhit37/ClaimGraph/pull/32), API | Fix checked, waiting for Likhit's approval |
+| [4](https://github.com/Likhit37/ClaimGraph/pull/4), search | Next to merge. Needs `main` merged in and the journal fixed |
+| [32](https://github.com/Likhit37/ClaimGraph/pull/32), API | Merged |
 | [33](https://github.com/Likhit37/ClaimGraph/pull/33), workflow steps | Draft. Changes to make: `docs/reviews/2026-12-26-pr33-nodes.md` |
 
 **In this order:**
 1. `git switch main`, `git pull`, `uv sync`.
-2. The "Next pull request" list in `docs/reviews/2026-12-26-pr32-api.md`, with the small items in `docs/reviews/2026-12-25-pr24-pr25.md`.
+2. Pull request 4: merge `main` into it. `AI_USAGE.md` conflicts; keep both entries. In `docs/journal/2026-12-25-abhinav.md`, add your new notes below the old ones instead of replacing them. Then mark it ready.
+3. Pull request 33: the changes in `docs/reviews/2026-12-26-pr33-nodes.md`.
+4. The "Next pull request" list in `docs/reviews/2026-12-26-pr32-api.md`, with the small items in `docs/reviews/2026-12-25-pr24-pr25.md`.
 
 ## 11. To agree with Likhit
 - The choices in section 3 and the models in section 8.

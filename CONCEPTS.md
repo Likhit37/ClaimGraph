@@ -2,7 +2,7 @@
 
 You need no computer knowledge to read this. It explains what the project does, what each part is, why it is there and where it is used.
 
-**Status: planned,** except the data models, the database table descriptions, PDF reading and chunking, the decision rules, the local databases, the sample data, the commit check, the GitHub checks and branch protection. This describes the design.
+**Status: planned,** except the API for sending things in, the data models, the database table descriptions, PDF reading and chunking, the decision rules, the local databases, the sample data, the commit check, the GitHub checks and branch protection. This describes the design.
 
 ## 1. The problem
 You pay an insurance company every year. If your car is damaged, you send a **claim**: a request for money. Someone at the company then asks:
@@ -34,10 +34,10 @@ If nothing odd had turned up, and her contract pays up to ₹5,00,000 after she 
 | Code | Instructions a computer follows | The whole project |
 | Python | A language for writing those instructions, close to English | Nearly all our code, because AI tools are built for it |
 | Server | A program that waits for requests and answers them | Runs ClaimGraph |
-| API | A restaurant menu: a fixed list of things you can ask for | How other programs send claims to us (`app/api/`) |
-| FastAPI | A Python kit for building an API | Builds our menu |
+| API | A restaurant menu: a fixed list of things you can ask for | How other programs send claims to us. **Built** (`app/api/`) |
+| FastAPI | A Python kit for building an API | Builds our menu. **Built** (`app/api/`) |
 | Pydantic | A form checker that refuses a date written as "banana" | Checks data coming in and what the AI returns. **Built** (`app/schemas/`), not yet connected to the AI |
-| Bearer token | A secret pass you show at the door | Stops strangers using the API |
+| Bearer token | A secret pass you show at the door | Stops strangers using the API. **Built** (`app/api/auth.py`) |
 | `.env` file | A private drawer for secrets | Holds keys; never shared |
 
 ## 4. Storing information
