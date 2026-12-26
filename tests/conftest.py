@@ -6,3 +6,9 @@ os.environ.setdefault(
     "DATABASE_URL", "postgresql+psycopg://postgres:test@localhost:5432/claimgraph"
 )
 os.environ.setdefault("API_BEARER_TOKEN", "test-token")
+
+# No test may call the real model. A key left in the terminal (for example by
+# `uv run --env-file .env`) would otherwise reach the code under test, and any
+# server the attack tests start.
+for name in ("GEMINI_API_KEY", "GEMINI_MODEL", "GEMINI_EMBEDDING_MODEL"):
+    os.environ.pop(name, None)

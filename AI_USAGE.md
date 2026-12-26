@@ -105,3 +105,9 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** ran each pull request, tried to break it and wrote the notes in `docs/reviews/`
 - **We decided:** notes only, no comments on GitHub
 - **Mistakes and how they were caught:** the first reviews missed that pull request 33 would undo the vehicle number fix; the checking reviewer found it
+
+## 2026-12-26 · Likhit · Review of pull request 44
+- **Tool:** Claude Code, with an AI reviewer and a second one checking it
+- **AI did:** ran the pull request against a stand-in embedding service and wrote `docs/reviews/2026-12-26-pr44-embed-on-upload.md`; made the tests ignore Gemini settings
+- **We decided:** notes only, no comments on GitHub
+- **Mistakes and how they were caught:** the second reviewer was told never to call the real service, but its test servers did 15 times, with a made-up key and made-up text; its block covered the tests but not the servers they start. It reported this itself and the server logs confirmed it
