@@ -19,3 +19,6 @@ Suggested values, checked against Google's documentation on 2026-12-24:
 - The documentation we read gives no free-tier rate limits for these models. Check them in Google AI Studio and handle "too many requests" errors.
 - Structured output (answers matching our models) is not yet tested with these models.
 - Each person uses their own key, kept in `.env`.
+
+## Changed on 2026-12-26
+`GEMINI_MODEL=gemini-3.5-flash-lite`, not `gemini-3.8-flash`. The free tier allows 20 requests a day for 3.8 Flash, which one scoring run of 10 claims uses up, and 500 for 3.5 Flash Lite (read from AI Studio's rate limit page). Embeddings are unchanged (1,000 a day).

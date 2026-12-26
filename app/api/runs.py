@@ -7,6 +7,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import partial
 from typing import Annotated, Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
@@ -17,8 +18,18 @@ from sqlalchemy.orm import Session
 from app.api.auth import require_bearer_token
 from app.db.models import Claim, Run, RunStep
 from app.db.session import SessionLocal, get_db
+from app.retrieval.embeddings import GeminiEmbedder
 from app.schemas.models import Recommendation
+from app.workflow.adapters import (
+    make_db_chunk_loader,
+    make_db_policy_id_loader,
+    make_hybrid_clause_retriever,
+)
+from app.workflow.coverage import coverage_node
+from app.workflow.extract import extract_node
+from app.workflow.llm import GeminiJSONClient
 from app.workflow.pipeline import Step, build_pipeline, run_claim
+from app.workflow.validate import validate_node
 
 logger = logging.getLogger(__name__)
 
@@ -65,9 +76,30 @@ def get_session_factory() -> SessionFactory:
     return SessionLocal
 
 
+MODEL_SETTINGS = ("GEMINI_API_KEY", "GEMINI_MODEL", "GEMINI_EMBEDDING_MODEL")
+
+
+def build_steps(db: Session) -> PipelineSteps:
+    """The real extract, validate and coverage steps, reading through one session."""
+    llm = GeminiJSONClient()
+    embedder = GeminiEmbedder()
+    return PipelineSteps(
+        extract=partial(extract_node, chunk_loader=make_db_chunk_loader(db), llm=llm),
+        validate=validate_node,
+        coverage=partial(
+            coverage_node,
+            policy_id_loader=make_db_policy_id_loader(db),
+            retriever=make_hybrid_clause_retriever(db, embedder.embed_query),
+            llm=llm,
+        ),
+    )
+
+
 def get_step_factory() -> StepFactory | None:
-    """Return the step builder for workflow runs, or None until wired on main."""
-    return None
+    """The step builder, or None (so runs answer 503) without the model settings."""
+    if not all(os.getenv(name, "").strip() for name in MODEL_SETTINGS):
+        return None
+    return build_steps
 
 
 def _validate_claim_id(raw: str) -> str:

@@ -7,17 +7,18 @@ Last updated: 2026-12-26
 - Stage 2, early: decision rules (`app/workflow/decide.py`), the explain step (`app/workflow/explain.py`), LangGraph installed, a placeholder `investigate` step that checks nothing yet, the steps joined into one pipeline (`app/workflow/pipeline.py`), the first 10 test claims (`evaluation/cases/`), attack tests and a test report (`docs/testing/`)
 
 ## In progress
-**Likhit:** review the partner's pull requests
+**Likhit:** Stages 3 to 5 with Claude Code (scoring report, fraud checks, human review, demo screen)
 
-**Partner:** pull requests 39 (PDF time limit), 44 (embeddings at upload) and 33 (extract, validate, coverage); review notes are in `docs/reviews/`
+**Partner:** paused on `app/` by agreement; pull request 39 (PDF time limit) is left out
 
 ## Blocked
 - Nothing
 
 ## Next
-1. Partner: finish pull request 33, which also fixes M11 (a policy that ends before it starts is rejected, not reviewed)
-2. Stage 2: workflow steps, the run routes, the scoring script
-3. Likhit: after pull request 33, plug its three steps into the pipeline
+1. Scoring script and first report
+2. Stage 3: Neo4j, fraud checks, agent loop
+3. Stage 4: human review, trace and graph routes
+4. Stage 5: demo screen and README
 
-The API runs locally. Nothing assesses a claim yet.
+The API runs locally. It assesses a claim from upload to decision; links between claims are not checked yet.
 The partner works without Claude Code. Stage 0 is Likhit's. Stage 1 is done together. In later stages, each item goes to the owner above.
