@@ -1,3 +1,4 @@
+import os
 from datetime import date
 from decimal import Decimal
 from io import BytesIO
@@ -12,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.api.auth import require_bearer_token
 from app.db.models import Chunk, Claim, Claimant, Document, Policy
 from app.db.session import get_db
+from app.retrieval.embeddings import Embedder, GeminiEmbedder
 from app.retrieval.pdf import parse_pdf_bytes
 
 app = FastAPI(title="ClaimGraph API", version="0.1.0")
@@ -78,6 +80,14 @@ class ClaimResponse(BaseModel):
 # =============================================================================
 
 
+def get_embedder() -> Embedder | None:
+    if not os.getenv("GEMINI_API_KEY", "").strip():
+        return None
+    if not os.getenv("GEMINI_EMBEDDING_MODEL", "").strip():
+        return None
+    return GeminiEmbedder()
+
+
 def _sanitize_text(text: str) -> str:
     cleaned = text.replace("\x00", " ")
     return cleaned.encode("utf-8", "replace").decode("utf-8")
@@ -89,6 +99,7 @@ def _parse_and_store_pdf(
     *,
     policy_id: str | None = None,
     claim_id: str | None = None,
+    embedder: Embedder | None = None,
 ) -> DocumentSummary:
     pdf_bytes = upload.file.read()
     filename = upload.filename or "document.pdf"
@@ -124,6 +135,28 @@ def _parse_and_store_pdf(
             detail=f"PDF '{filename}' exceeds {MAX_PDF_CHARS} characters.",
         )
 
+    sanitized_contents = [_sanitize_text(chunk.content) for chunk in parsed.chunks]
+    embeddings: list[list[float] | None]
+    if embedder is not None and sanitized_contents:
+        try:
+            embeddings = list(embedder.embed_texts(sanitized_contents))
+        except Exception as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=f"Could not embed PDF '{filename}': {exc}",
+            ) from exc
+        if len(embeddings) != len(sanitized_contents):
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=(
+                    f"Could not embed PDF '{filename}': "
+                    f"expected {len(sanitized_contents)} embeddings, "
+                    f"got {len(embeddings)}."
+                ),
+            )
+    else:
+        embeddings = [None] * len(sanitized_contents)
+
     doc = Document(
         policy_id=policy_id,
         claim_id=claim_id,
@@ -133,12 +166,15 @@ def _parse_and_store_pdf(
     db.add(doc)
     db.flush()
 
-    for chunk in parsed.chunks:
+    for chunk, content, vector in zip(
+        parsed.chunks, sanitized_contents, embeddings, strict=True
+    ):
         db.add(
             Chunk(
                 document_id=doc.id,
                 page=chunk.page,
-                content=_sanitize_text(chunk.content),
+                content=content,
+                embedding=vector,
             )
         )
 
@@ -212,6 +248,7 @@ def create_policy(
     deductible: Annotated[Decimal, Form()],
     file: Annotated[UploadFile, File()],
     db: Annotated[Session, Depends(get_db)],
+    embedder: Annotated[Embedder | None, Depends(get_embedder)],
 ) -> PolicyResponse:
     policy = Policy(
         id=id,
@@ -225,7 +262,9 @@ def create_policy(
     db.add(policy)
     try:
         db.flush()
-        doc_summary = _parse_and_store_pdf(db, file, policy_id=policy.id)
+        doc_summary = _parse_and_store_pdf(
+            db, file, policy_id=policy.id, embedder=embedder
+        )
         db.commit()
     except HTTPException:
         db.rollback()
@@ -261,6 +300,7 @@ def create_claim(
     claimant_id: Annotated[str, Form()],
     files: Annotated[list[UploadFile], File()],
     db: Annotated[Session, Depends(get_db)],
+    embedder: Annotated[Embedder | None, Depends(get_embedder)],
     garage_id: Annotated[str | None, Form()] = None,
     incident_date: Annotated[date | None, Form()] = None,
     claimed_amount: Annotated[Decimal | None, Form()] = None,
@@ -282,7 +322,9 @@ def create_claim(
         doc_summaries: list[DocumentSummary] = []
         for upload in files:
             doc_summaries.append(
-                _parse_and_store_pdf(db, upload, claim_id=claim.id)
+                _parse_and_store_pdf(
+                    db, upload, claim_id=claim.id, embedder=embedder
+                )
             )
         db.commit()
     except HTTPException:
