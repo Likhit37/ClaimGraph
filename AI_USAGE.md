@@ -147,3 +147,9 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** wrote the pipeline and its tests, and tried it with pull request 33's steps and a fake model on the 10 test claims (10 of 10 as expected)
 - **We decided:** pass the unmerged steps in, and say on every decision that links were not checked
 - **Mistakes and how they were caught:** none found
+
+## 2026-12-26 · Abhinav · Stage 2 run routes (`feat/task-13-run-routes`)
+- **Tool:** Gemini (Antigravity)
+- **AI did:** branched off `origin/main` (`cf213ec`) after PR #51 merged `app/workflow/pipeline.py`; added `app/api/runs.py` (`POST /claims/{claim_id}/runs` returning `202` and `GET /runs/{run_id}` matching `SPEC.md` §8), mounted the router in `app/api/main.py` with two lines, and wrote offline tests in `tests/test_runs_api.py` covering auth, `503` when steps are unwired, `400`/`404`/`409`, fresh background DB session isolation, `approve` -> `completed`, step failure -> `awaiting_review`, and factory crash -> `failed` with error-type-only logging
+- **We decided:** keep the router in its own module (`app/api/runs.py`) to minimize merge conflicts with open PRs #39/#44, always execute through `pipeline.run_claim()` so LangSmith tracing stays off, return `503` before creating a `Run` row when `get_step_factory()` is unwired, and open a fresh DB session inside `_execute_run` (never sharing the request session)
+- **Mistakes and how they were caught:** none so far; real Postgres/LangGraph wiring waits for PR #33 to merge into `main`
