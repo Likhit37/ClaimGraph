@@ -6,14 +6,14 @@ from pathlib import Path
 import drafts  # noqa: F401  (makes the unmerged code importable)
 import httpx
 import pytest
-from app.workflow.coverage import coverage_node
-from app.workflow.extract import SourceChunk, extract_node
-from app.workflow.llm import GeminiJSONClient
-from app.workflow.validate import validate_node
 from conftest import make_pdf, new_claimant, new_policy, uid
 
 from app.schemas.models import FraudReport
+from app.workflow.coverage import coverage_node
 from app.workflow.decide import decide
+from app.workflow.extract import SourceChunk, extract_node
+from app.workflow.llm import GeminiJSONClient
+from app.workflow.validate import validate_node
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -256,9 +256,8 @@ def upload(api, claim_files: dict, policy_text: list[str], record: dict):
 
 
 def pipeline(claim_id, extraction, verdict, loader=None):
-    from app.workflow.adapters import make_db_chunk_loader, make_hybrid_clause_retriever
-
     from app.db.session import SessionLocal
+    from app.workflow.adapters import make_db_chunk_loader, make_hybrid_clause_retriever
 
     with SessionLocal() as db:
         current = state(claim_id=claim_id)
@@ -312,9 +311,8 @@ def test_a_document_naming_another_policy_is_not_approved(api):
     ids=["quote", "backslash", "sql", "tsquery-ops", "url", "empty", "spaces", "hindi", "hyphens", "huge"],
 )
 def test_full_text_search_survives_any_description(query):
-    from app.retrieval.search import full_text_search
-
     from app.db.session import SessionLocal
+    from app.retrieval.search import full_text_search
 
     with SessionLocal() as db:
         assert isinstance(full_text_search(db, query, "POL-none"), list)
