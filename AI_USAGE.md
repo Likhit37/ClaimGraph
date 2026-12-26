@@ -80,6 +80,11 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **We decided:** to merge pull request 32 after the fix, and to leave 4 and 33 as drafts
 - **Mistakes and how they were caught:** a status update on our side made pull request 32 unmergeable; GitHub showed the conflict and the wording was matched
 
+## 2026-12-26 · Abhinav · PR #33 extract, validate, coverage nodes
+- **Tool:** Gemini
+- **AI did:** helped build `app/workflow/llm.py`, `extract.py`, `validate.py`, `coverage.py`, `adapters.py`, and their offline tests, then applied all PR #33 review fixes
+- **We decided:** search policy clauses using the claim record's `policy_id` (flagging document mismatches), escape `<`, `>`, `&`, and quotes in prompts, keep user-facing problems short and plain, and catch all step errors so runs fall back to `review`
+- **Mistakes and how they were caught:** initial `coverage_node` trusted the document's `policy_id`, prompts did not escape XML tags or specify digit-only amounts, and non-`LLMError` exceptions escaped the nodes; caught by Likhit's review (`docs/reviews/2026-12-26-pr33-nodes.md`)
 ## 2026-12-26 · Likhit · Test claims and the explain step
 - **Tool:** Claude Code, with AI reviewers working in parallel
 - **AI did:** fixed repeated reasons, wrote 10 test claims with their answers, drafted the explain step and had it reviewed
@@ -153,3 +158,9 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** ran the tests and attack tests, ran real servers with a fake embedding service, tried both merges
 - **We decided:** notes only, no comments on GitHub
 - **Mistakes and how they were caught:** a reviewer expected a failing test to break `main` on GitHub too; its log showed it passes on Linux and fails only on Windows
+
+## 2026-12-26 · Abhinav · PR #33 second-review fixes (`feat/task-10-extract-coverage`)
+- **Tool:** Gemini (Antigravity)
+- **AI did:** merged `origin/main` (`ce80231`, then `91becd7` to clear an `AI_USAGE.md` merge conflict blocking CI) keeping every `AI_USAGE.md` and journal entry and matching `docs/journal/2026-12-25-abhinav.md` to `origin/main`; updated `validate_facts` to reuse `fact_problems` from `app/workflow/decide.py`; unescaped HTML entities in cited filenames via `html.unescape` in `extract.py` and `coverage.py`; checked policy-number mismatches even when `description` is `None`; logged caught errors by error type only (no document text or keys); strengthened tests in `test_validate.py`, `test_extract.py`, `test_coverage.py`, and `test_llm.py`
+- **We decided:** reuse `fact_problems` from `app/workflow/decide.py` without editing `decide.py`, store unescaped filenames on returned citations, and assert the full Gemini URL so missing `"models/"` stripping fails immediately
+- **Mistakes and how they were caught:** `validate.py` compared vehicle numbers verbatim (undoing the `decide.py` fix), HTML-escaped citation filenames failed verification, missing descriptions skipped the policy-mismatch check, caught errors were unlogged, and three tests passed even with their fixes removed; caught in Likhit's second review (`docs/reviews/2026-12-26-pr33-second.md`). PR #33 later conflicted in `AI_USAGE.md` after PR #52 merged; caught via `gh pr view` showing no CI checks on `377e255`
