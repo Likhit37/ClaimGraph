@@ -88,7 +88,7 @@ Following lines like these is awkward in tables and natural in a graph. That is 
 **Human in the loop:** a person decides the doubtful cases.
 
 ## 7. Why rules make the decision
-The LLM reads and explains. Plain code decides, using a short list of rules, such as "policy expired means reject". Rules give the same answer every time and can be tested.
+The LLM reads. Plain code decides and writes the reasons, using a short list of rules, such as "policy expired means reject". Rules give the same answer every time and can be tested.
 
 A warning sign is called a **flag**. It means "look at this", never "this person cheated". Many honest people use the same busy garage.
 
@@ -132,6 +132,7 @@ A warning sign is called a **flag**. It means "look at this", never "this person
 | reportlab | A tool that writes PDF files from code | Makes the sample policies and claim forms. **Built** (`data/generator.py`) |
 | pypdf | A tool that reads text out of PDF files | Reads claim documents (`app/retrieval/`). Also lets tests confirm each fact is on the page we say. **Built** (`tests/test_generator.py`) |
 | Decision rules | A fixed checklist, applied in order, that turns the findings into approve, reject or ask a human | The same findings always give the same answer, and no AI decides. **Built** (`app/workflow/decide.py`) |
+| Explain step | Adds the findings and page numbers to the reasons for a decision, so a person can check them | Plain code, so the words cannot disagree with the decision. **Built** (`app/workflow/explain.py`); nothing runs it yet |
 | CI (GitHub Actions) | A robot that reruns the tests after each upload | Catches breakage early. **Built** (`.github/workflows/ci.yml`) |
 | Streamlit | A kit for making simple web pages in Python | The demo screen (`ui/`) |
 | Claude Code | An AI assistant that writes code with you | Helps Likhit build this, following `CLAUDE.md` |

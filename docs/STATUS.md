@@ -4,10 +4,10 @@ Last updated: 2026-12-26
 ## Done
 - Stage 0: repository, commit check, `main` protected, partner set up
 - Stage 1 (26 December): data models, database tables and migration, PDF parsing, the API for claimants, policies and claims, Postgres and Neo4j in Docker, sample data with correct answers, GitHub checks
-- Stage 2, early: decision rules (`app/workflow/decide.py`), the first 10 test claims (`evaluation/cases/`)
+- Stage 2, early: decision rules (`app/workflow/decide.py`), the explain step (`app/workflow/explain.py`), the first 10 test claims (`evaluation/cases/`), attack tests and a test report (`docs/testing/`)
 
 ## In progress
-**Likhit:** explain step (written, not merged: how it uses the model is being decided); review the partner's pull requests
+**Likhit:** review the partner's pull requests; fix the decision rule problems the testing found (`docs/testing/`)
 
 **Partner:** pull request 4 (search), then pull request 33 (extract, validate, coverage)
 
@@ -16,7 +16,7 @@ Last updated: 2026-12-26
 
 ## Next
 1. Partner: finish pull request 4 and merge it
-2. Stage 2: workflow steps, the run routes, the explain step (Likhit), the scoring script
+2. Stage 2: workflow steps, the run routes, the scoring script
 3. Likhit: join the steps into one pipeline, after pull requests 4 and 33
 
 The API runs locally. Nothing assesses a claim yet.

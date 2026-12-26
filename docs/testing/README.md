@@ -41,4 +41,4 @@ docker compose -p claimgraph-qa stop
 
 ## Unmerged code
 
-`test_draft_*.py` read the explain draft (commit `95b458a`, local only) and pull request 33 (commit `246379e`) straight from git. Once a file is merged, the real file is used. If a draft gets new commits, update the commit ids in `tests/adversarial/drafts.py`.
+`test_draft_pipeline.py` reads pull request 33 (commit `246379e`) straight from git. Once a file is merged, the real file is used. If the draft gets new commits, update the commit id in `tests/adversarial/drafts.py`. `test_draft_explain.py` now tests the merged explain step.
