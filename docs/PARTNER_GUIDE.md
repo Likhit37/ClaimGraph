@@ -129,6 +129,8 @@ Two rules to know:
 ## 9. The sample data
 Five claims, one per case: covered, excluded, expired policy, missing amount and conflicting amounts. Each has a three-page policy PDF and a claim form, and all but the missing-amount one have a repair estimate. Use them to test your PDF parsing and `POST` routes.
 
+The 10 test claims are in `evaluation/cases/`, in the same layout. Do not tune anything against the ones marked `held_out` in `expected.json`.
+
 ## 10. Your pull requests and what to do next
 Since 25 December, review feedback is in `docs/reviews/` instead of comments on GitHub.
 
@@ -153,7 +155,8 @@ Since 25 December, review feedback is in `docs/reviews/` instead of comments on 
 
 ## 11. To agree with Likhit
 - The choices in section 3 and the models in section 8.
-- Who owns `app/workflow/`.
+
+Agreed on 26 December: Likhit joins the workflow steps into one pipeline, after pull requests 4 and 33, so do not build that part. The run routes (`POST /claims/{id}/runs`, `GET /runs/{run_id}`) are yours. See `docs/decisions/2026-12-26-pipeline-owner-and-test-claims.md`.
 
 ## 12. Every task
 1. Start from the latest code: `git switch main`, then `git pull`, then `uv sync`.

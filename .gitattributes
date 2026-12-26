@@ -2,3 +2,4 @@
 *.pdf binary
 # The generator writes these with LF. Keep it that way so tests can compare them.
 data/samples/*.json text eol=lf
+evaluation/cases/*.json text eol=lf

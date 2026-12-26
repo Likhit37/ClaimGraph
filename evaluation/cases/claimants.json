@@ -1,0 +1,62 @@
+[
+  {
+    "id": "CUST-1001",
+    "name": "Anil Sampleton",
+    "phone": "00000-26325",
+    "bank_account": "TEST-ACCT-631288"
+  },
+  {
+    "id": "CUST-1002",
+    "name": "Imran Testkar",
+    "phone": "00000-59264",
+    "bank_account": "TEST-ACCT-385145"
+  },
+  {
+    "id": "CUST-1003",
+    "name": "Gopal Mockwala",
+    "phone": "00000-30115",
+    "bank_account": "TEST-ACCT-703097"
+  },
+  {
+    "id": "CUST-1004",
+    "name": "Harini Trialson",
+    "phone": "00000-22549",
+    "bank_account": "TEST-ACCT-290672"
+  },
+  {
+    "id": "CUST-1005",
+    "name": "Pooja Fakir",
+    "phone": "00000-31052",
+    "bank_account": "TEST-ACCT-495234"
+  },
+  {
+    "id": "CUST-1006",
+    "name": "Tara Fixture",
+    "phone": "00000-77165",
+    "bank_account": "TEST-ACCT-166617"
+  },
+  {
+    "id": "CUST-1007",
+    "name": "Manoj Demodas",
+    "phone": "00000-75008",
+    "bank_account": "TEST-ACCT-151296"
+  },
+  {
+    "id": "CUST-1008",
+    "name": "Jaya Specimen",
+    "phone": "00000-26869",
+    "bank_account": "TEST-ACCT-707406"
+  },
+  {
+    "id": "CUST-1009",
+    "name": "Divya Placeholder",
+    "phone": "00000-60705",
+    "bank_account": "TEST-ACCT-164184"
+  },
+  {
+    "id": "CUST-1010",
+    "name": "Suresh Dummy",
+    "phone": "00000-88278",
+    "bank_account": "TEST-ACCT-295684"
+  }
+]

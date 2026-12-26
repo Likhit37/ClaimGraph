@@ -80,7 +80,8 @@ def decide(
     if fraud is None:
         found.append("The investigation did not finish.")
     if found:
-        return result(Recommendation.REVIEW, found, disputed)
+        # An earlier step may already have recorded the same problem.
+        return result(Recommendation.REVIEW, list(dict.fromkeys(found)), disputed)
 
     incident = facts.incident_date[0]
     start = facts.policy_start_date[0]

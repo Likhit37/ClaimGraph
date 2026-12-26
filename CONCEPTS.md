@@ -97,7 +97,7 @@ A warning sign is called a **flag**. It means "look at this", never "this person
 
 **Synthetic data:** invented people and claims, so nobody's real details are used. **Built** (`data/generator.py`).
 
-**Evaluation harness:** an exam of 50 made-up claims with known answers (`evaluation/`). We run it after changes to see whether the system got better or worse. It is different from the agent harness, which controls the agent while it works.
+**Evaluation harness:** an exam of 50 made-up claims with known answers (`evaluation/`). We run it after changes to see whether the system got better or worse. It is different from the agent harness, which controls the agent while it works. The first 10 claims are written (`evaluation/cases/`); nothing scores them yet.
 
 | Measure | Plain question |
 |---|---|

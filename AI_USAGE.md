@@ -85,3 +85,8 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** helped build `app/workflow/llm.py`, `extract.py`, `validate.py`, `coverage.py`, `adapters.py`, and their offline tests, then applied all PR #33 review fixes
 - **We decided:** search policy clauses using the claim record's `policy_id` (flagging document mismatches), escape `<`, `>`, `&`, and quotes in prompts, keep user-facing problems short and plain, and catch all step errors so runs fall back to `review`
 - **Mistakes and how they were caught:** initial `coverage_node` trusted the document's `policy_id`, prompts did not escape XML tags or specify digit-only amounts, and non-`LLMError` exceptions escaped the nodes; caught by Likhit's review (`docs/reviews/2026-12-26-pr33-nodes.md`)
+## 2026-12-26 · Likhit · Test claims and the explain step
+- **Tool:** Claude Code, with AI reviewers working in parallel
+- **AI did:** fixed repeated reasons, wrote 10 test claims with their answers, drafted the explain step and had it reviewed
+- **We decided:** Likhit joins the workflow steps later; the explain step waits for a decision
+- **Mistakes and how they were caught:** the check on the model's rewording accepted reversed meanings, and one test claim had a repair estimate for a missing car; both found by the AI reviewers before merging

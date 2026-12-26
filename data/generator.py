@@ -1,12 +1,14 @@
-"""Make invented claimants, policies, claims and PDFs to develop against.
+"""Make invented claimants, policies, claims and PDFs to develop and score against.
 
-Run it with `uv run python -m data.generator`. The same seed always gives the
-same files. Every person, vehicle and number here is made up.
+Run it with `uv run python -m data.generator`. It writes the 5 samples in
+`data/samples/` and the 10 test claims in `evaluation/cases/`. The same seed
+always gives the same files. Every person, vehicle and number here is made up.
 """
 
 import json
 import random
 import textwrap
+from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -17,12 +19,22 @@ from app.schemas import ClaimFacts, CoverageResult
 
 SEED = 42
 SAMPLES = Path(__file__).parent / "samples"
+CASES = Path(__file__).parents[1] / "evaluation" / "cases"
 
 LIMIT = 500_000
 DEDUCTIBLE = 5_000
 
 FIRST_NAMES = ["Asha", "Ravi", "Meena", "Kiran", "Farid", "Leela", "Joseph", "Nisha"]
 LAST_NAMES = ["Sample", "Testwala", "Example", "Demo", "Mockson"]
+# The test claims use other names, so no person appears in both sets.
+CASE_FIRST_NAMES = [
+    "Anil", "Divya", "Gopal", "Harini", "Imran",
+    "Jaya", "Manoj", "Pooja", "Suresh", "Tara",
+]
+CASE_LAST_NAMES = [
+    "Specimen", "Dummy", "Placeholder", "Fixture", "Trialson",
+    "Mockwala", "Testkar", "Demodas", "Sampleton", "Fakir",
+]
 
 COVER_CLAUSE = (
     "Section C1. We cover accidental damage to the insured vehicle caused by "
@@ -44,37 +56,115 @@ EXCLUSIONS = [
     "Exclusion E3. We do not cover wear and tear or mechanical failure.",
 ]
 
-# scenario: what happened, the right recommendation, coverage and clause page
+
+@dataclass(frozen=True)
+class Scenario:
+    """One kind of claim and its right answer."""
+
+    description: str
+    recommendation: str
+    coverage: str | None = None
+    clause_page: int | None = None
+    start: date = date(2026, 1, 1)
+    end: date = date(2026, 12, 31)
+    incident: date | None = None  # picked at random when None
+    amount: int | None = None  # picked at random when None
+    held_out: bool = False  # never tune against these
+
+
+EXPIRED = {"start": date(2025, 1, 1), "end": date(2025, 12, 31)}
+
 SCENARIOS = {
-    "covered": (
+    "covered": Scenario(
         "Another vehicle hit the rear of my car while it was stopped at a red light.",
         "approve",
         "covered",
         2,
     ),
-    "excluded": (
+    "excluded": Scenario(
         "I hit a wall. The police report says I was under the influence of alcohol.",
         "reject",
         "excluded",
         3,
     ),
-    "expired": (
+    "expired": Scenario(
         "A falling branch broke the windscreen and dented the roof.",
         "reject",
-        None,
-        None,
+        **EXPIRED,
     ),
-    "missing_amount": (
+    "missing_amount": Scenario(
         "Flood water entered the engine while the car was parked.",
         "review",
-        None,
-        None,
     ),
-    "conflicting_amounts": (
+    "conflicting_amounts": Scenario(
         "A motorcycle scraped both left doors in a parking area.",
         "review",
-        None,
-        None,
+    ),
+}
+
+CASE_SCENARIOS = {
+    "covered_collision": Scenario(
+        "A delivery van reversed into my front bumper in a market street.",
+        "approve",
+        "covered",
+        2,
+    ),
+    "covered_over_limit": Scenario(
+        "My car was stolen from outside my house and was found two days later wrecked.",
+        "approve",
+        "covered",
+        2,
+        amount=650_000,
+        held_out=True,
+    ),
+    "covered_first_day": Scenario(
+        "A fire in the parking area burnt the front of my car.",
+        "approve",
+        "covered",
+        2,
+        incident=date(2026, 1, 1),
+    ),
+    "below_deductible": Scenario(
+        "A flower pot fell from a balcony and scratched the bonnet.",
+        "reject",
+        "covered",
+        2,
+        amount=3_000,
+    ),
+    "excluded_no_licence": Scenario(
+        "I hit a parked truck. My driving licence had expired the year before.",
+        "reject",
+        "excluded",
+        3,
+    ),
+    "excluded_wear": Scenario(
+        "A worn out timing belt snapped and the engine seized on the highway.",
+        "reject",
+        "excluded",
+        3,
+        held_out=True,
+    ),
+    "expired": Scenario(
+        "Another car hit the left side of mine at a junction.",
+        "reject",
+        **EXPIRED,
+    ),
+    "not_started": Scenario(
+        "Flood water filled the car while it was parked in the basement.",
+        "reject",
+        start=date(2026, 9, 1),
+        end=date(2027, 8, 31),
+        incident=date(2026, 6, 10),
+    ),
+    "unclear_cover": Scenario(
+        "Rats chewed through the wiring while the car was parked.",
+        "review",
+        "unclear",
+    ),
+    "conflicting_vehicle": Scenario(
+        "A bus clipped the right mirror and door while overtaking.",
+        "review",
+        held_out=True,
     ),
 }
 
@@ -110,24 +200,30 @@ def found(value: object, file: str, page: int = 1) -> dict:
     return {"value": value, "source": {"file": file, "page": page}}
 
 
-def generate(out: Path = SAMPLES, seed: int = SEED) -> None:
+def generate(
+    out: Path = SAMPLES,
+    seed: int = SEED,
+    scenarios: dict[str, Scenario] = SCENARIOS,
+    first_number: int = 1,
+    names: tuple[list[str], list[str]] = (FIRST_NAMES, LAST_NAMES),
+) -> None:
     """Write the JSON records, the PDFs and the correct answers into `out`."""
     rng = random.Random(seed)
     pdfs = out / "pdfs"
     pdfs.mkdir(parents=True, exist_ok=True)
 
-    count = len(SCENARIOS)
-    first_names = rng.sample(FIRST_NAMES, count)
-    last_names = rng.sample(LAST_NAMES, count)
+    count = len(scenarios)
+    first_names = rng.sample(names[0], count)
+    last_names = rng.sample(names[1], count)
     phones = rng.sample(range(10_000, 100_000), count)
     accounts = rng.sample(range(100_000, 1_000_000), count)
     plates = rng.sample(range(1_000, 10_000), count)
 
     claimants, policies, claims, expected = [], [], [], []
 
-    for i, (scenario, case) in enumerate(SCENARIOS.items()):
-        description, recommendation, coverage, clause_page = case
-        number = i + 1
+    for i, (scenario, case) in enumerate(scenarios.items()):
+        description, coverage = case.description, case.coverage
+        number = first_number + i
         claimant_id = f"CUST-{number:04}"
         policy_id = f"POL-{number:04}"
         claim_id = f"CLM-{1000 + number}"
@@ -136,15 +232,20 @@ def generate(out: Path = SAMPLES, seed: int = SEED) -> None:
         # XX is not a real state code, and no real mobile number starts with 0.
         vehicle_reg = f"XX00 AB {plates[i]}"
 
-        year = 2025 if scenario == "expired" else 2026
-        start, end = date(year, 1, 1), date(year, 12, 31)
+        start, end = case.start, case.end
+        # Draw before overriding, so a fixed value does not shift the later ones.
         incident = date(2026, 3, 1) + timedelta(days=rng.randrange(240))
+        incident = case.incident or incident
 
         amount = rng.randrange(20, 90) * 1_000
+        amount = case.amount or amount
         claimed = None if scenario == "missing_amount" else amount
         estimate = claimed
         if scenario == "conflicting_amounts":
             estimate = amount + rng.randrange(1, 4) * 5_000
+        estimate_reg = vehicle_reg
+        if scenario == "conflicting_vehicle":
+            estimate_reg = f"XX00 AC {plates[i]}"
 
         policy_file = f"{policy_id}_policy.pdf"
         form_file = f"{claim_id}_claim_form.pdf"
@@ -221,13 +322,13 @@ def generate(out: Path = SAMPLES, seed: int = SEED) -> None:
                         [
                             f"Claim number: {claim_id}",
                             f"Garage: {garage_id}",
-                            f"Vehicle registration: {vehicle_reg}",
+                            f"Vehicle registration: {estimate_reg}",
                             f"Estimated total: {inr(estimate)}",
                         ],
                     )
                 ],
             )
-            facts["vehicle_reg"].append(found(vehicle_reg, estimate_file))
+            facts["vehicle_reg"].append(found(estimate_reg, estimate_file))
             facts["garage_id"].append(found(garage_id, estimate_file))
             facts["claimed_amount"].append(found(estimate, estimate_file))
 
@@ -268,21 +369,26 @@ def generate(out: Path = SAMPLES, seed: int = SEED) -> None:
         if coverage is not None:
             clause = CoverageResult(
                 status=coverage,
-                citations=[{"file": policy_file, "page": clause_page}],
+                citations=(
+                    [{"file": policy_file, "page": case.clause_page}]
+                    if case.clause_page
+                    else []
+                ),
             ).model_dump(mode="json")
         payable = None
-        if recommendation == "approve":
+        if coverage == "covered" and case.recommendation != "review":
             payable = max(0, min(claimed, LIMIT) - DEDUCTIBLE)
-        expected.append(
-            {
-                "claim_id": claim_id,
-                "scenario": scenario,
-                "recommendation": recommendation,
-                "payable": payable,
-                "coverage": clause,
-                "facts": ClaimFacts.model_validate(facts).model_dump(mode="json"),
-            }
-        )
+        answer = {
+            "claim_id": claim_id,
+            "scenario": scenario,
+            "recommendation": case.recommendation,
+            "payable": payable,
+            "coverage": clause,
+            "facts": ClaimFacts.model_validate(facts).model_dump(mode="json"),
+        }
+        if case.held_out:
+            answer["held_out"] = True
+        expected.append(answer)
 
     write_json(out / "claimants.json", claimants)
     write_json(out / "policies.json", policies)
@@ -290,6 +396,19 @@ def generate(out: Path = SAMPLES, seed: int = SEED) -> None:
     write_json(out / "expected.json", expected)
 
 
+def generate_cases(out: Path = CASES) -> None:
+    """The test claims: other people, and claim numbers from CLM-2001."""
+    generate(
+        out,
+        seed=SEED + 1,
+        scenarios=CASE_SCENARIOS,
+        first_number=1001,
+        names=(CASE_FIRST_NAMES, CASE_LAST_NAMES),
+    )
+
+
 if __name__ == "__main__":
     generate()
+    generate_cases()
     print(f"Wrote {len(SCENARIOS)} sample claims to {SAMPLES}")
+    print(f"Wrote {len(CASE_SCENARIOS)} test claims to {CASES}")
