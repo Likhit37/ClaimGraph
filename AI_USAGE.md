@@ -40,6 +40,17 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **We decided:** that the guide should assume the reader has seen nothing so far
 - **Mistakes and how they were caught:** stopping the databases had force-killed Neo4j; noticed from the exit code during testing and fixed
 
+## 2026-12-24 · Abhinav · Stage 2 prep: PR #4 review fixes
+- **Tool:** Gemini (chat)
+- **AI did:** helped merge `origin/main`, remove `requirements.txt`, switch `app/retrieval/embeddings.py` to `GeminiEmbedder` (`batchEmbedContents`, 768 dims, prefixes, `429` retries), switch `full_text_search()` to OR `tsquery`, clean up `tests/test_search.py`, and debug Git, `uv`, Ruff, and smoke-test errors
+- **We decided:** keep `pyproject.toml` and `uv.lock` untouched on this branch (libraries go in the separate Stage 1 PR), verify `gemini-embedding-2` with a local gitignored `.env` key, and keep PR #4 on hold until Stage 1 finishes
+- **Mistakes and how they were caught:**
+  - Commit `02a7439` left edited files unstaged; caught in review and verified with `git status` and `git diff --name-status origin/main...HEAD`
+  - `git merge` opened Vim without `-m`; finished cleanly in a fresh terminal with `git commit -m`
+  - `uv run --with ... pytest` bypassed the overlay env; switched to `python -m pytest`
+  - Ruff flagged two `TRY004` errors (`ValueError` after `isinstance` checks); changed to `TypeError`
+  - First smoke tests returned HTTP `400` (`API_KEY_INVALID`) because `.env` was empty while `$env:GEMINI_API_KEY` still held the placeholder; fixed by saving a local key to `.env`
+
 ## 2026-12-24 · Likhit · Overnight work
 - **Tool:** Claude Code, working alone under Likhit's approval until morning
 - **AI did:** reviewed the partner's pull requests; merged one; added GitHub checks, a secret rule, the PDF library choice and the decision rules; updated the docs
@@ -51,6 +62,12 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** tested the Gemini key, ran both pull requests against throwaway databases, tried to break them, rehearsed the database migration and wrote the review notes
 - **We decided:** to approve and merge pull requests 2 and 3 (pull request 4 needs changes), and to keep feedback in files instead of public comments
 - **Mistakes and how they were caught:** a suggested test did not exercise its fix; running it showed this
+## 2026-12-25 · Abhinav · PR #4 hybrid search review fixes
+- **Tool:** Gemini
+- **AI did:** helped implement 100-text batching, 5xx/`httpx.TransportError` retries, `AND d.claim_id IS NULL` filtering, and retry/limit tests in `app/retrieval/` and `tests/`
+- **We decided:** cap retry backoff at `MAX_WAIT = 60.0`, batch `embed_texts()` at 100 items, and exclude claim documents from policy clause search
+- **Mistakes and how they were caught:** initial search queries did not filter `d.claim_id IS NULL` and retries missed 5xx/transport errors; caught in Likhit's PR #4 review (`docs/reviews/2026-12-25-pr4-search.md`)
+
 ## 2026-12-26 · Abhinav · Stage 1 FastAPI ingestion API
 - **Tool:** Gemini
 - **AI did:** helped write `app/api/auth.py`, `app/api/main.py`, `tests/conftest.py`, and `tests/test_api.py`, and fixed the `async def` + sync DB deadlock found in review
