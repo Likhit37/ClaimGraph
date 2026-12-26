@@ -68,3 +68,9 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** fixed repeated reasons, wrote 10 test claims with their answers, drafted the explain step and had it reviewed
 - **We decided:** Likhit joins the workflow steps later; the explain step waits for a decision
 - **Mistakes and how they were caught:** the check on the model's rewording accepted reversed meanings, and one test claim had a repair estimate for a missing car; both found by the AI reviewers before merging
+
+## 2026-12-26 · Abhinav · API hardening follow-up (`fix/api-hardening`)
+- **Tool:** Gemini
+- **AI did:** helped add byte-safe bearer token comparison, strict input/amount/date validation, filename basename sanitization, and hardening tests (`401`, `400`, `413`, `409`, rollback, real-DB)
+- **We decided:** reject NUL bytes, empty/overlong IDs, negative/huge amounts, and inverted policy dates with `400`, strip upload paths to a length-capped basename, and compare bearer tokens as UTF-8 bytes
+- **Mistakes and how they were caught:** initial Stage 1 API tests did not assert rollback or `401` across all routes; caught in Likhit's PR #32 review (`docs/reviews/2026-12-26-pr32-api.md`)
