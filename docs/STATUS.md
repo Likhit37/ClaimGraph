@@ -4,7 +4,7 @@ Last updated: 2026-12-26
 ## Done
 - Stage 0: repository, commit check, `main` protected, partner set up
 - Stage 1 (26 December): data models, database tables and migration, PDF parsing, the API for claimants, policies and claims, Postgres and Neo4j in Docker, sample data with correct answers, GitHub checks
-- Stage 2, early: decision rules (`app/workflow/decide.py`), the explain step (`app/workflow/explain.py`), the first 10 test claims (`evaluation/cases/`), attack tests and a test report (`docs/testing/`)
+- Stage 2, early: decision rules (`app/workflow/decide.py`), the explain step (`app/workflow/explain.py`), LangGraph installed, a placeholder `investigate` step that checks nothing yet, the first 10 test claims (`evaluation/cases/`), attack tests and a test report (`docs/testing/`)
 
 ## In progress
 **Likhit:** review the partner's pull requests

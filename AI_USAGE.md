@@ -135,3 +135,9 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** added `langgraph`, checked the licences of what came with it and checked an unfamiliar package name against outside sources
 - **We decided:** to use LangGraph and not the online tracing service
 - **Mistakes and how they were caught:** none found
+
+## 2026-12-26 · Likhit · Investigate placeholder
+- **Tool:** Claude Code
+- **AI did:** wrote the placeholder step and its tests
+- **We decided:** it returns an empty report, as `PLAN.md` says for Stage 2
+- **Mistakes and how they were caught:** none found
