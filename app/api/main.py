@@ -16,6 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.auth import require_bearer_token
+from app.api.runs import router as runs_router
 from app.db.models import Chunk, Claim, Claimant, Document, Policy
 from app.db.session import get_db
 from app.retrieval.embeddings import Embedder, GeminiEmbedder
@@ -48,6 +49,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="ClaimGraph API", version="0.1.0", lifespan=lifespan)
+app.include_router(runs_router)
 
 MAX_PDF_BYTES = 10 * 1024 * 1024
 MAX_PDF_PAGES = 100

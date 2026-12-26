@@ -1,0 +1,288 @@
+"""API routes for starting and reading claim assessment runs (Task 13)."""
+
+import logging
+import os
+import time
+import uuid
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Annotated, Any
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from pydantic import BaseModel, Field
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.api.auth import require_bearer_token
+from app.db.models import Claim, Run, RunStep
+from app.db.session import SessionLocal, get_db
+from app.schemas.models import Recommendation
+from app.workflow.pipeline import Step, build_pipeline, run_claim
+
+logger = logging.getLogger(__name__)
+
+MAX_CLAIM_ID_LEN = 100
+
+
+@dataclass(frozen=True)
+class PipelineSteps:
+    """Injected workflow steps passed to build_pipeline for one run."""
+
+    extract: Step
+    validate: Step
+    coverage: Step
+
+
+SessionFactory = Callable[[], Session]
+StepFactory = Callable[[Session], PipelineSteps]
+
+router = APIRouter(dependencies=[Depends(require_bearer_token)])
+
+
+class RunAcceptedResponse(BaseModel):
+    run_id: str
+    claim_id: str
+    status: str
+
+
+class RunStatusResponse(BaseModel):
+    run_id: str
+    claim_id: str
+    status: str
+    recommendation: str | None = None
+    payable: float | None = None
+    coverage: str | None = None
+    flags: list[str] = Field(default_factory=list)
+    reasons: list[str] = Field(default_factory=list)
+    citations: list[dict[str, Any]] = Field(default_factory=list)
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+
+
+def get_session_factory() -> SessionFactory:
+    """Return a factory creating a fresh DB session for each background run."""
+    return SessionLocal
+
+
+def get_step_factory() -> StepFactory | None:
+    """Return the step builder for workflow runs, or None until wired on main."""
+    return None
+
+
+def _validate_claim_id(raw: str) -> str:
+    cleaned = raw.strip()
+    if not cleaned:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Field 'claim_id' must not be empty.",
+        )
+    if len(cleaned) > MAX_CLAIM_ID_LEN:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Field 'claim_id' exceeds {MAX_CLAIM_ID_LEN} characters.",
+        )
+    if "\x00" in cleaned:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Field 'claim_id' contains unsupported characters.",
+        )
+    try:
+        cleaned.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Field 'claim_id' contains unsupported characters.",
+        ) from exc
+    return cleaned
+
+
+def _parse_run_id(raw: str) -> uuid.UUID:
+    try:
+        return uuid.UUID(raw)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid run_id.",
+        ) from exc
+
+
+def _current_git_sha() -> str | None:
+    raw = os.getenv("GIT_SHA", "").strip()
+    return raw[:64] or None
+
+
+def _execute_run(
+    run_id: uuid.UUID,
+    claim_id: str,
+    session_factory: SessionFactory,
+    step_factory: StepFactory,
+) -> None:
+    """Execute one claim run in its own DB session with tracing disabled."""
+    db = session_factory()
+    started = time.perf_counter()
+    try:
+        steps = step_factory(db)
+        pipeline = build_pipeline(
+            extract=steps.extract,
+            validate=steps.validate,
+            coverage=steps.coverage,
+        )
+        final_state = run_claim(pipeline, claim_id=claim_id, run_id=str(run_id))
+        latency_ms = max(0, int((time.perf_counter() - started) * 1000))
+
+        decision = final_state.get("decision")
+        run = db.get(Run, run_id)
+        if run is None:
+            logger.error("Run %s disappeared before saving decision", run_id)
+            return
+
+        if decision is None:
+            run.status = "failed"
+            run.finished_at = datetime.now(UTC)
+            db.add(
+                RunStep(
+                    run_id=run_id,
+                    node="pipeline",
+                    error="MissingDecision",
+                    latency_ms=latency_ms,
+                )
+            )
+        else:
+            run.decision = decision.model_dump(mode="json")
+            run.status = (
+                "awaiting_review"
+                if decision.recommendation is Recommendation.REVIEW
+                else "completed"
+            )
+            run.finished_at = datetime.now(UTC)
+            db.add(
+                RunStep(
+                    run_id=run_id,
+                    node="pipeline",
+                    output={"recommendation": decision.recommendation.value},
+                    latency_ms=latency_ms,
+                )
+            )
+        db.commit()
+    except Exception as exc:  # noqa: BLE001
+        latency_ms = max(0, int((time.perf_counter() - started) * 1000))
+        # Log only the error type, never raw messages (may include claim text or keys).
+        logger.error(
+            "Workflow run %s failed for claim %r (error_type=%s)",
+            run_id,
+            claim_id,
+            type(exc).__name__,
+        )
+        try:
+            db.rollback()
+            run = db.get(Run, run_id)
+            if run is not None:
+                run.status = "failed"
+                run.finished_at = datetime.now(UTC)
+                db.add(
+                    RunStep(
+                        run_id=run_id,
+                        node="pipeline",
+                        error=type(exc).__name__,
+                        latency_ms=latency_ms,
+                    )
+                )
+                db.commit()
+        except Exception as cleanup_exc:  # noqa: BLE001
+            logger.error(
+                "Failed to record failure for run %s (error_type=%s)",
+                run_id,
+                type(cleanup_exc).__name__,
+            )
+            db.rollback()
+    finally:
+        db.close()
+
+
+@router.post(
+    "/claims/{claim_id}/runs",
+    response_model=RunAcceptedResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def start_claim_run(
+    claim_id: str,
+    background_tasks: BackgroundTasks,
+    db: Annotated[Session, Depends(get_db)],
+    session_factory: Annotated[SessionFactory, Depends(get_session_factory)],
+    step_factory: Annotated[StepFactory | None, Depends(get_step_factory)],
+) -> RunAcceptedResponse:
+    clean_claim_id = _validate_claim_id(claim_id)
+    if step_factory is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Assessment pipeline is not configured.",
+        )
+
+    claim = db.get(Claim, clean_claim_id)
+    if claim is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Claim '{clean_claim_id}' not found.",
+        )
+
+    run = Run(
+        id=uuid.uuid4(),
+        claim_id=clean_claim_id,
+        status="running",
+        git_sha=_current_git_sha(),
+    )
+    db.add(run)
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Could not start run for claim '{clean_claim_id}'.",
+        ) from exc
+
+    background_tasks.add_task(
+        _execute_run,
+        run.id,
+        clean_claim_id,
+        session_factory,
+        step_factory,
+    )
+    return RunAcceptedResponse(
+        run_id=str(run.id),
+        claim_id=run.claim_id,
+        status=run.status,
+    )
+
+
+@router.get(
+    "/runs/{run_id}",
+    response_model=RunStatusResponse,
+)
+def get_run(
+    run_id: str,
+    db: Annotated[Session, Depends(get_db)],
+) -> RunStatusResponse:
+    parsed_id = _parse_run_id(run_id)
+    run = db.get(Run, parsed_id)
+    if run is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Run '{parsed_id}' not found.",
+        )
+
+    decision = run.decision or {}
+    return RunStatusResponse(
+        run_id=str(run.id),
+        claim_id=run.claim_id,
+        status=run.status,
+        recommendation=decision.get("recommendation"),
+        payable=decision.get("payable"),
+        coverage=decision.get("coverage"),
+        flags=list(decision.get("flags", [])),
+        reasons=list(decision.get("reasons", [])),
+        citations=list(decision.get("citations", [])),
+        started_at=run.started_at,
+        finished_at=run.finished_at,
+    )
