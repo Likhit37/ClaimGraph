@@ -3,6 +3,14 @@
 import re
 
 RECOMMENDATIONS = ("approve", "reject", "review")
+# The checks every investigation has to make.
+REQUIRED_TOOLS = {
+    "claimant_history",
+    "shared_contacts",
+    "vehicle_history",
+    "garage_links",
+    "similar_descriptions",
+}
 # Reasons that mean a step broke, not that the claim was judged.
 BROKEN = re.compile(r"could not be read|could not be checked|step failed|did not finish")
 
@@ -17,6 +25,7 @@ def score(results: list[dict]) -> dict:
         "payable": [0, 0],
         "coverage": [0, 0],
         "recall_at_5": [0, 0],
+        "required_tools": [0, len(results)],
         "flags": {"true": 0, "false": 0, "missed": 0},
         "confusion": confusion,
     }
@@ -26,6 +35,7 @@ def score(results: list[dict]) -> dict:
         answer = got["recommendation"]
         right = answer == want["recommendation"]
         totals["correct"] += right
+        totals["required_tools"][0] += REQUIRED_TOOLS <= set(item["tools"])
         confusion[want["recommendation"]][answer or "none"] += 1
         if answer == "approve" and not right:
             totals["wrong_approvals"].append(item["claim_id"])
@@ -72,6 +82,7 @@ def report(totals: dict, results: list[dict], meta: dict, previous: dict | None)
         f"| Payable amount right | {of(totals['payable'])} |",
         f"| Coverage judged right | {of(totals['coverage'])} |",
         f"| Right clause in the top 5 (recall@5) | {of(totals['recall_at_5'])} |",
+        f"| Claims where every required check ran | {of(totals['required_tools'])} |",
         f"| Fraud flags: right, wrong, missed | {flags['true']}, {flags['false']}, {flags['missed']} |",
         f"| Runs where a step broke | {len(totals['errored'])} {totals['errored'] or ''} |",
         f"| Seconds per claim: average, longest | {totals['seconds_average']}, {totals['seconds_longest']} |",

@@ -53,6 +53,16 @@ def test_payable_coverage_pages_and_flags_are_counted():
     assert totals["flags"] == {"true": 0, "false": 1, "missed": 1}
 
 
+def test_skipped_checks_are_counted():
+    every = ["claimant_history", "shared_contacts", "vehicle_history", "garage_links",
+             "similar_descriptions"]
+    full = result("A", "approve", "approve", tools=[*every, "finish"])
+
+    totals = score([full, result("B", "approve", "review", tools=every[:2])])
+
+    assert totals["required_tools"] == [1, 2]
+
+
 def test_the_report_compares_with_the_last_one():
     totals = score([result("A", "approve", "approve")])
 

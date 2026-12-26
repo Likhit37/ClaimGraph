@@ -1,6 +1,5 @@
 """The investigate step: refresh the graph, then let the agent search it."""
 
-import threading
 from collections.abc import Callable
 from typing import Any
 
@@ -13,9 +12,6 @@ from app.harness.loop import NOT_CHECKED, investigate
 from app.harness.tools import graph_tools
 from app.schemas.state import ClaimState
 
-# Two runs replacing the graph at once could both add the same claims.
-_graph_lock = threading.Lock()
-
 
 def make_investigate_node(
     db: Session,
@@ -26,8 +22,7 @@ def make_investigate_node(
     def node(state: ClaimState) -> dict[str, Any]:
         if driver is None:
             return {"fraud": None, "problems": [NOT_CHECKED]}
-        with _graph_lock:
-            sync(db, driver)
+        sync(db, driver)
         found = investigate(
             state["claim_id"],
             llm,

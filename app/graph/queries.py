@@ -69,6 +69,29 @@ ORDER BY claim_id
 """
 
 
+NEIGHBOURHOOD = """
+MATCH (me:Claimant)-[:FILED]->(c:Claim {id: $id})
+CALL (me, c) {
+  MATCH (c)-[r]-() RETURN r
+  UNION
+  MATCH (me)-[r:USES|FILED]->() RETURN r
+  UNION
+  MATCH (me)-[:USES]->()<-[r:USES]-() RETURN r
+  UNION
+  MATCH (c)-[:INVOLVES|REPAIRED_AT]->()<-[r]-() RETURN r
+  UNION
+  MATCH (c)-[:INVOLVES|REPAIRED_AT]->()<--(:Claim)<-[r:FILED]-() RETURN r
+}
+WITH DISTINCT r, startNode(r) AS a, endNode(r) AS b
+RETURN elementId(a) AS source, labels(a)[0] AS source_type,
+       coalesce(a.id, a.reg, right(a.number, 2)) AS source_name,
+       type(r) AS type,
+       elementId(b) AS target, labels(b)[0] AS target_type,
+       coalesce(b.id, b.reg, right(b.number, 2)) AS target_name
+ORDER BY source_type, source_name, type, target_type, target_name
+"""
+
+
 def _ask(driver: Driver, cypher: str, claim_id: str) -> list[dict]:
     with driver.session() as session:
         return session.run(Query(cypher, timeout=TIMEOUT_SECONDS), id=claim_id).data()
@@ -107,6 +130,27 @@ def similar_descriptions(driver: Driver, claim_id: str) -> list[dict]:
                 }
             )
     return found
+
+
+def neighbourhood(driver: Driver, claim_id: str) -> dict[str, list[dict]]:
+    """What is around one claim, for people to look at. Numbers are masked."""
+    nodes: dict[str, dict] = {}
+    edges = []
+    for row in _ask(driver, NEIGHBOURHOOD, claim_id):
+        ends = []
+        for side in ("source", "target"):
+            key, kind, name = row[side], row[f"{side}_type"], row[f"{side}_name"]
+            if key not in nodes:
+                secret = kind in ("Phone", "BankAccount")
+                nodes[key] = {
+                    # The database's own key stays inside; numbers get a counter.
+                    "id": f"{kind}-{len(nodes) + 1}" if secret else f"{kind}:{name}",
+                    "type": kind,
+                    "label": f"ending {name}" if secret else name,
+                }
+            ends.append(nodes[key]["id"])
+        edges.append({"source": ends[0], "type": row["type"], "target": ends[1]})
+    return {"nodes": list(nodes.values()), "edges": edges}
 
 
 def _words(text: str) -> str:

@@ -5,7 +5,8 @@
 It makes a throwaway database next to the one in EVAL_DATABASE_URL (or
 DATABASE_URL), uploads every test claim, assesses each one and writes a dated
 report to evaluation/reports/. It needs the GEMINI_ settings and uses the free
-tier: about 2 to 10 model requests for each claim.
+tier: about 9 model requests for each claim. With NEO4J_URI set it replaces
+everything in that graph, which the app rebuilds from PostgreSQL on its next run.
 """
 
 import argparse
@@ -129,6 +130,9 @@ def main() -> None:
     server = os.getenv("EVAL_DATABASE_URL") or os.getenv("DATABASE_URL")
     if missing or not server:
         sys.exit(f"Missing settings: {', '.join(missing) or 'DATABASE_URL'}")
+    # Read now: the code may have moved on by the time a long run ends.
+    sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], check=False,
+                         capture_output=True, text=True, cwd=ROOT).stdout.strip()
     os.environ["DATABASE_URL"] = new_database(server)
     os.environ["API_BEARER_TOKEN"] = token = secrets.token_hex(16)
 
@@ -159,8 +163,6 @@ def main() -> None:
     earlier = sorted(REPORTS.glob("*.json"))
     previous = json.loads(earlier[-1].read_text("utf-8"))["totals"] if earlier else None
     now = datetime.now()
-    sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], check=False, capture_output=True, text=True,
-                         cwd=ROOT).stdout.strip()
     meta = {
         "date": now.strftime("%Y-%m-%d %H:%M"),
         "Code": sha,

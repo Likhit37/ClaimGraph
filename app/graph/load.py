@@ -6,6 +6,7 @@ investigation, which means a link can never be missed because a copy was.
 """
 
 import re
+import threading
 
 from neo4j import Driver, ManagedTransaction
 from sqlalchemy import select
@@ -36,6 +37,10 @@ MERGE (c)-[:INVOLVES]->(v)
 FOREACH (garage IN CASE WHEN row.garage IS NULL THEN [] ELSE [row.garage] END |
   MERGE (g:Garage {id: garage}) MERGE (c)-[:REPAIRED_AT]->(g))
 """
+
+
+# Two copies replacing the graph at once could both add the same claims.
+_lock = threading.Lock()
 
 
 def normalised(value: str | None) -> str | None:
@@ -81,4 +86,5 @@ def replace(driver: Driver, people: list[dict], claims: list[dict]) -> None:
 
 
 def sync(db: Session, driver: Driver) -> None:
-    replace(driver, *rows(db))
+    with _lock:
+        replace(driver, *rows(db))

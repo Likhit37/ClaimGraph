@@ -109,6 +109,16 @@ def test_a_busy_garage_alone_is_never_a_flag(driver):
     assert flags == set()
 
 
+def test_the_neighbourhood_shows_links_without_the_numbers(driver):
+    found = queries.neighbourhood(driver, "CLM-1")
+
+    labels = {node["label"] for node in found["nodes"]}
+    assert {"CLM-1", "CUST-1", "CUST-2", "ending 11"} <= labels
+    assert "0000011111" not in str(found)
+    ids = {node["id"] for node in found["nodes"]}
+    assert all(edge["source"] in ids and edge["target"] in ids for edge in found["edges"])
+
+
 def test_each_generated_test_claim_gets_exactly_its_flags(driver):
     """The counting behind Stage 3: rings are flagged and lookalikes are not."""
     cases = Path(__file__).parents[1] / "evaluation" / "cases"
