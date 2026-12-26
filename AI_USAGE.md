@@ -201,3 +201,9 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** added `neo4j`, `langgraph-checkpoint-postgres` and `streamlit`, listed their licences and switched off Streamlit's usage statistics
 - **We decided:** to add all three
 - **Mistakes and how they were caught:** none found
+
+## 2026-12-26 · Likhit · Connecting the steps and the first real run
+- **Tool:** Claude Code
+- **AI did:** connected extract, validate and coverage to the run routes, changed the model to `gemini-3.5-flash-lite`, and ran test claims 2001, 2005, 2007 and 2010 with real Gemini on synthetic data (4 of 4 as expected)
+- **We decided:** to use a model with a larger free daily limit, and to let the key be used through `--env-file .env` without being shown
+- **Mistakes and how they were caught:** Claude Code had said Gemini was never used successfully; AI Studio's usage panel showed earlier requests
