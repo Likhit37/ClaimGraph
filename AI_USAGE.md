@@ -147,3 +147,9 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** wrote the pipeline and its tests, and tried it with pull request 33's steps and a fake model on the 10 test claims (10 of 10 as expected)
 - **We decided:** pass the unmerged steps in, and say on every decision that links were not checked
 - **Mistakes and how they were caught:** none found
+
+## 2026-12-26 · Likhit · Re-reviews of pull requests 39 and 44
+- **Tool:** Claude Code, with one AI reviewer for each pull request
+- **AI did:** ran the tests and attack tests, ran real servers with a fake embedding service, tried both merges
+- **We decided:** notes only, no comments on GitHub
+- **Mistakes and how they were caught:** a reviewer expected a failing test to break `main` on GitHub too; its log showed it passes on Linux and fails only on Windows
