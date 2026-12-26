@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT))
 import psycopg
 from sqlalchemy.engine import make_url
 
+from data.load_demo import load, records
 from evaluation.scoring import report, score
 
 CASE_SETS = (ROOT / "evaluation" / "cases", ROOT / "evaluation" / "cases" / "links")
@@ -50,37 +51,6 @@ def new_database(server_url: str) -> str:
         env={**os.environ, "DATABASE_URL": url},
     )
     return url
-
-
-def load(folder: Path, kind: str) -> list[dict]:
-    path = folder / f"{kind}.json"
-    return json.loads(path.read_text("utf-8")) if path.exists() else []
-
-
-def upload(client, headers: dict, folder: Path) -> None:
-    def post(path: str, **kwargs) -> None:
-        for attempt in range(4):
-            response = client.post(path, headers=headers, **kwargs)
-            # 502 is the embedding service dropping out; nothing was stored.
-            if response.status_code != 502 or attempt == 3:
-                break
-            time.sleep(10 * (attempt + 1))
-        if response.status_code >= 300:
-            sys.exit(f"{path} answered {response.status_code}: {response.text[:200]}")
-
-    def pdf(name: str) -> tuple:
-        return (name, (folder / "pdfs" / name).read_bytes(), "application/pdf")
-
-    def fields(record: dict, *without: str) -> dict:
-        return {k: str(v) for k, v in record.items() if k not in without and v is not None}
-
-    for claimant in load(folder, "claimants"):
-        post("/claimants", json=claimant)
-    for policy in load(folder, "policies"):
-        post("/policies", data=fields(policy, "document"), files={"file": pdf(policy["document"])})
-    for claim in load(folder, "claims"):
-        files = [("files", pdf(name)) for name in claim["documents"]]
-        post("/claims", data=fields(claim, "documents"), files=files)
 
 
 def assess(client, headers: dict, case: dict, description: str, policy_id: str) -> dict:
@@ -146,15 +116,15 @@ def main() -> None:
     from app.api.main import app
 
     headers = {"Authorization": f"Bearer {token}"}
-    sets = [folder for folder in CASE_SETS if load(folder, "expected")]
+    sets = [f for f in CASE_SETS if (f / "expected.json").exists()]
     results = []
-    with TestClient(app) as client:
+    with TestClient(app, headers=headers) as client:
         # Everything is uploaded first: links between claims need all of them.
         for folder in sets:
-            upload(client, headers, folder)
+            load(client, folder)
         for folder in sets:
-            claims = {c["id"]: c for c in load(folder, "claims")}
-            for case in load(folder, "expected"):
+            claims = {c["id"]: c for c in records(folder, "claims")}
+            for case in records(folder, "expected"):
                 if args.only and case["claim_id"] not in args.only:
                     continue
                 claim = claims[case["claim_id"]]
