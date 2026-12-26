@@ -141,3 +141,9 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** wrote the placeholder step and its tests
 - **We decided:** it returns an empty report, as `PLAN.md` says for Stage 2
 - **Mistakes and how they were caught:** none found
+
+## 2026-12-26 · Likhit · Joining the workflow steps
+- **Tool:** Claude Code
+- **AI did:** wrote the pipeline and its tests, and tried it with pull request 33's steps and a fake model on the 10 test claims (10 of 10 as expected)
+- **We decided:** pass the unmerged steps in, and say on every decision that links were not checked
+- **Mistakes and how they were caught:** none found
