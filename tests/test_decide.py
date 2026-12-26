@@ -82,6 +82,12 @@ def test_the_same_value_found_twice_is_not_a_conflict():
     assert decide(facts(claimed_amount=twice), [], COVERED, CLEAN).recommendation == "approve"
 
 
+def test_a_reason_already_recorded_is_listed_once():
+    recorded = ["Missing: claimed amount.", "Missing: claimed amount."]
+    decision = decide(facts(claimed_amount=None), recorded, COVERED, CLEAN)
+    assert decision.reasons == ["Missing: claimed amount."]
+
+
 @pytest.mark.parametrize(
     ("state", "problems", "fraud"),
     [

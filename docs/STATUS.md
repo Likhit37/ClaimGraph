@@ -17,7 +17,6 @@ Last updated: 2026-12-26
 ## Next
 1. Partner: finish pull request 4 and merge it
 2. Stage 2: workflow steps, the run routes, the explain step (Likhit), first 10 test claims
-3. Likhit: stop the decision rules listing a reason twice
 
 The API runs locally. Nothing assesses a claim yet.
 The partner works without Claude Code. Stage 0 is Likhit's. Stage 1 is done together. In later stages, each item goes to the owner above.
