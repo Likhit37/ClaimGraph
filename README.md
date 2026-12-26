@@ -78,3 +78,13 @@ pre-commit run --all-files
 ```
 
 The first runs the tests. The second runs `ruff` on all Python files; `gitleaks` only looks at staged changes.
+
+## Run the API
+
+With the databases running and migrations applied:
+
+```
+uv run --env-file .env uvicorn app.api.main:app --reload
+```
+
+Check `GET http://127.0.0.1:8000/health` to verify the server is up.

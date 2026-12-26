@@ -51,3 +51,8 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** tested the Gemini key, ran both pull requests against throwaway databases, tried to break them, rehearsed the database migration and wrote the review notes
 - **We decided:** to approve and merge pull requests 2 and 3 (pull request 4 needs changes), and to keep feedback in files instead of public comments
 - **Mistakes and how they were caught:** a suggested test did not exercise its fix; running it showed this
+## 2026-12-26 · Abhinav · Stage 1 FastAPI ingestion API
+- **Tool:** Gemini
+- **AI did:** helped write `app/api/auth.py`, `app/api/main.py`, `tests/conftest.py`, and `tests/test_api.py`, and fixed the `async def` + sync DB deadlock found in review
+- **We decided:** use constant-time bearer auth, enforce PDF size/page/character limits at upload, flush before child inserts, and run sync DB routes as plain `def` so FastAPI uses its threadpool
+- **Mistakes and how they were caught:** `async def` routes with a sync SQLAlchemy session hung under concurrent duplicate uploads (caught by Likhit's PR #32 review); PowerShell double-quoted here-strings mangled backtick escapes in `AI_USAGE.md` (fixed with single-quoted here-strings)
