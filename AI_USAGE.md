@@ -129,3 +129,9 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** ran the tests and attack tests, tried to wedge the parser processes and tried the merge with `main`
 - **We decided:** notes only, no comments on GitHub
 - **Mistakes and how they were caught:** none found
+
+## 2026-12-26 · Likhit · Adding LangGraph
+- **Tool:** Claude Code
+- **AI did:** added `langgraph`, checked the licences of what came with it and checked an unfamiliar package name against outside sources
+- **We decided:** to use LangGraph and not the online tracing service
+- **Mistakes and how they were caught:** none found
