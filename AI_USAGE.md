@@ -195,3 +195,9 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** branched off `origin/main` (`cf213ec`) after PR #51 merged `app/workflow/pipeline.py`; added `app/api/runs.py` (`POST /claims/{claim_id}/runs` returning `202` and `GET /runs/{run_id}` matching `SPEC.md` §8), mounted the router in `app/api/main.py` with two lines, and wrote offline tests in `tests/test_runs_api.py` covering auth, `503` when steps are unwired, `400`/`404`/`409`, fresh background DB session isolation, `approve` -> `completed`, step failure -> `awaiting_review`, and factory crash -> `failed` with error-type-only logging
 - **We decided:** keep the router in its own module (`app/api/runs.py`) to minimize merge conflicts with open PRs #39/#44, always execute through `pipeline.run_claim()` so LangSmith tracing stays off, return `503` before creating a `Run` row when `get_step_factory()` is unwired, and open a fresh DB session inside `_execute_run` (never sharing the request session)
 - **Mistakes and how they were caught:** none so far; real Postgres/LangGraph wiring waits for PR #33 to merge into `main`
+
+## 2026-12-26 · Likhit · Libraries for Stages 3 to 5
+- **Tool:** Claude Code
+- **AI did:** added `neo4j`, `langgraph-checkpoint-postgres` and `streamlit`, listed their licences and switched off Streamlit's usage statistics
+- **We decided:** to add all three
+- **Mistakes and how they were caught:** none found
