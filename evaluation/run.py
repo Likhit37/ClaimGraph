@@ -59,7 +59,12 @@ def load(folder: Path, kind: str) -> list[dict]:
 
 def upload(client, headers: dict, folder: Path) -> None:
     def post(path: str, **kwargs) -> None:
-        response = client.post(path, headers=headers, **kwargs)
+        for attempt in range(4):
+            response = client.post(path, headers=headers, **kwargs)
+            # 502 is the embedding service dropping out; nothing was stored.
+            if response.status_code != 502 or attempt == 3:
+                break
+            time.sleep(10 * (attempt + 1))
         if response.status_code >= 300:
             sys.exit(f"{path} answered {response.status_code}: {response.text[:200]}")
 
