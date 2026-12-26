@@ -92,6 +92,12 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **We decided:** reject NUL bytes, empty/overlong IDs, negative/huge amounts, and inverted policy dates with `400`, strip upload paths to a length-capped basename, and compare bearer tokens as UTF-8 bytes
 - **Mistakes and how they were caught:** initial Stage 1 API tests did not assert rollback or `401` across all routes; caught in Likhit's PR #32 review (`docs/reviews/2026-12-26-pr32-api.md`)
 
+## 2026-12-26 · Abhinav · Subprocess PDF parse timeout (`fix/pdf-parse-timeout`)
+- **Tool:** Gemini
+- **AI did:** helped add `parse_pdf_bytes_with_timeout` using `multiprocessing` (`spawn` + `Pipe.poll`), wired `408 Request Timeout` handling into `app/api/main.py`, and wrote `tests/test_pdf_timeout.py`
+- **We decided:** isolate `pypdf` parsing in a spawned child process with a 15s default timeout and terminate/kill stalled workers so slow or malformed PDFs cannot stall API threads
+- **Mistakes and how they were caught:** using `proc.join(timeout)` before `Pipe.recv()` can deadlock on large PDFs; avoided by polling the pipe with the timeout first
+
 ## 2026-12-26 · Likhit · Testing report and the explain step without a model
 - **Tool:** Claude Code, with AI testers and reviewers
 - **AI did:** attacked the API, PDF handling, rules and drafts and wrote the report (`docs/testing/`); rewrote the explain step without a model
@@ -153,3 +159,27 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** ran the tests and attack tests, ran real servers with a fake embedding service, tried both merges
 - **We decided:** notes only, no comments on GitHub
 - **Mistakes and how they were caught:** a reviewer expected a failing test to break `main` on GitHub too; its log showed it passes on Linux and fails only on Windows
+
+## 2026-12-26 · Abhinav · PR #39 review fixes (`fix/pdf-parse-timeout`)
+- **Tool:** Gemini (Antigravity)
+- **AI did:** merged `main` keeping every `AI_USAGE.md` entry; replaced per-upload subprocess spawning with a bounded 4-worker persistent process pool (`_PDFWorkerPool`) with a parent-death guard pipe watchdog; parsed all PDFs before the first DB statement; added `MAX_CLAIM_FILES = 20` and a shared per-request deadline; returned `503` for parser crashes/pool exhaustion/startup failures and `400` (instead of `408`) for parse timeouts with clean user-facing messages free of library class names; updated and expanded `tests/test_pdf_timeout.py` including a 100-concurrent-claims stress test
+- **We decided:** parse all files before touching the DB session, cap persistent parser workers at 4 with lazy spawn and deadline wait, return `400` on parse timeout and `503` on parser unavailability, and keep the worker guard-pipe watchdog so killed servers do not leave orphaned parser processes
+- **Mistakes and how they were caught:** spawning a fresh Python process per file while holding an open DB connection after `db.flush()` exhausted the 15-connection pool under 100 concurrent uploads (25 errors in 50s); caught in Likhit's review (`docs/reviews/2026-12-26-pr39-pdf-timeout.md`)
+
+## 2026-12-26 · Abhinav · PR #39 merge with `origin/main` after PR #38 (`fix/pdf-parse-timeout`)
+- **Tool:** Gemini (Antigravity)
+- **AI did:** merged `origin/main` (`ebe7bad`, containing PR #38) into `fix/pdf-parse-timeout`, resolved `app/api/main.py` (keeping both sides' settings/checks, wiring `_safe_filename` into `_parse_pdf_upload`, dropping `BytesIO`), preserved every entry in `AI_USAGE.md` and `docs/journal/2026-12-26-abhinav.md`, updated PDF-parse-failure assertions in `tests/test_api_hardening.py` to check `added == []` / `flushed == 0` / `committed == 0` (since parse failures no longer open a DB transaction), and ran the real QA Postgres adversarial tests
+- **We decided:** with Abhinav's approval, update only the parse-failure assertions in `tests/test_api_hardening.py` while keeping `rolled_back` assertions for `409` `IntegrityError`, and use a throwaway `qa.env` outside the repo for the QA Postgres checks
+- **Mistakes and how they were caught:** after merging PR #38 into PR #39, five tests in `tests/test_api_hardening.py` assumed `db.rollback()` ran on PDF parse failures because `db.flush()` used to precede parsing; caught by reviewing the merge before editing and verified with `uv run pytest` and the real QA Postgres adversarial tests
+
+## 2026-12-26 · Abhinav · PR #39 second-review fixes (`fix/pdf-parse-timeout`)
+- **Tool:** Gemini (Antigravity)
+- **AI did:** merged `origin/main` (`ce80231`) keeping every `AI_USAGE.md` entry; separated queue wait (`DEFAULT_QUEUE_WAIT_SECONDS = 5.0`) and queue capacity (`DEFAULT_MAX_WAITING = 64`) from the parse timer so waiting starts its own `503` clock and parsing only starts after a worker is ready; made `/health` `async def` so queued uploads never block health checks; fixed the two Windows test issues (`OpenProcess` + `GetExitCodeProcess` instead of `os.kill(pid, 0)`, and cached parse result in the shared-deadline test); added pool wait-timeout and queue-limit tests
+- **We decided:** cap waiters at 64 (above the 40-thread FastAPI default pool so 100 ordinary claims still return `201`) and switch `/health` to `async def` so health stays instant under slow-upload load
+- **Mistakes and how they were caught:** a single deadline previously covered queueing, worker spawning, and parsing, causing queued good files to return `400` and kill healthy workers; `os.kill(pid, 0)` sent a console signal on Windows and the 1 s deadline test was too tight for Windows process startup. Caught in `docs/reviews/2026-12-26-pr39-second.md`
+
+## 2026-12-26 · Abhinav · PR #39 third-review fixes (`fix/pdf-parse-timeout`)
+- **Tool:** Gemini (Antigravity)
+- **AI did:** merged `origin/main` (`91becd7`) keeping every `AI_USAGE.md` entry; lowered `DEFAULT_MAX_WAITING` to `16` (below uvicorn's ~40-thread pool so `POST /claimants` stays responsive under slow-upload floods); added a worker `"ready"` handshake so the parse clock starts only after a spawned worker reports ready; tracked parse-only elapsed time (`parse_elapsed_out`) across multi-file claims so queue waits never consume later files' parse budget; fixed the Windows 100-claim unit test and added multi-file busy-pool tests (`201` or `503`, never `400`)
+- **We decided:** keep `DEFAULT_MAX_WAITING = 16` after verifying against real QA Postgres (`-k hundred` and slow-upload flood)
+- **Mistakes and how they were caught:** `DEFAULT_MAX_WAITING = 64` failed the 100-thread `TestClient` test on Windows and did not protect `POST /claimants` on uvicorn; multi-file claims used a single wall-clock deadline across queue waits and parses. Caught in `docs/reviews/2026-12-26-pr39-third.md`

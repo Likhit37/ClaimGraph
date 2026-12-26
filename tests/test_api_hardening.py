@@ -350,7 +350,7 @@ def test_400_on_bad_claim_inputs(
     assert session.committed == 0
 
 
-def test_413_and_rollback_on_oversized_pdf(
+def test_413_and_no_db_write_on_oversized_pdf(
     tracked_client: tuple[TestClient, _TrackingSession],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -363,11 +363,12 @@ def test_413_and_rollback_on_oversized_pdf(
         files={"file": ("big.pdf", b"x" * 64, "application/pdf")},
     )
     assert res.status_code == 413
+    assert session.added == []
+    assert session.flushed == 0
     assert session.committed == 0
-    assert session.rolled_back == 1
 
 
-def test_policy_rollback_on_bad_pdf_and_integrity_error(
+def test_policy_skips_db_on_bad_pdf_and_rolls_back_on_integrity_error(
     tracked_client: tuple[TestClient, _TrackingSession],
 ) -> None:
     client, session = tracked_client
@@ -378,8 +379,9 @@ def test_policy_rollback_on_bad_pdf_and_integrity_error(
         files={"file": ("bad.pdf", b"not a pdf", "application/pdf")},
     )
     assert bad_res.status_code == 400
+    assert session.added == []
+    assert session.flushed == 0
     assert session.committed == 0
-    assert session.rolled_back == 1
 
     session.fail_on_commit = True
     dup_res = client.post(
@@ -390,10 +392,10 @@ def test_policy_rollback_on_bad_pdf_and_integrity_error(
     )
     assert dup_res.status_code == 409
     assert session.committed == 0
-    assert session.rolled_back == 2
+    assert session.rolled_back == 1
 
 
-def test_claim_rollback_on_bad_pdf_oversized_pdf_and_integrity_error(
+def test_claim_skips_db_on_bad_or_oversized_pdf_and_rolls_back_on_integrity_error(
     tracked_client: tuple[TestClient, _TrackingSession],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -407,8 +409,9 @@ def test_claim_rollback_on_bad_pdf_oversized_pdf_and_integrity_error(
         files=[("files", good_pdf), ("files", bad_pdf)],
     )
     assert res_bad.status_code == 400
+    assert session.added == []
+    assert session.flushed == 0
     assert session.committed == 0
-    assert session.rolled_back == 1
 
     session.fail_on_commit = True
     res_dup = client.post(
@@ -419,10 +422,12 @@ def test_claim_rollback_on_bad_pdf_oversized_pdf_and_integrity_error(
     )
     assert res_dup.status_code == 409
     assert session.committed == 0
-    assert session.rolled_back == 2
+    assert session.rolled_back == 1
 
     session.fail_on_commit = False
     monkeypatch.setattr(api_main, "MAX_PDF_BYTES", 32)
+    prior_added = len(session.added)
+    prior_flushed = session.flushed
     res_big = client.post(
         "/claims",
         headers=AUTH_HEADER,
@@ -430,11 +435,12 @@ def test_claim_rollback_on_bad_pdf_oversized_pdf_and_integrity_error(
         files=[("files", ("big.pdf", b"x" * 64, "application/pdf"))],
     )
     assert res_big.status_code == 413
+    assert len(session.added) == prior_added
+    assert session.flushed == prior_flushed
     assert session.committed == 0
-    assert session.rolled_back == 3
 
 
-def test_pdf_page_limit_enforced_and_rolls_back(
+def test_pdf_page_limit_enforced_and_skips_db(
     tracked_client: tuple[TestClient, _TrackingSession],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -453,6 +459,8 @@ def test_pdf_page_limit_enforced_and_rolls_back(
     assert session.committed == 1
     assert session.rolled_back == 0
 
+    prior_added = len(session.added)
+    prior_flushed = session.flushed
     too_many = (
         "three_pages.pdf",
         _multi_page_pdf_bytes(["Page 1", "Page 2", "Page 3"]),
@@ -465,11 +473,12 @@ def test_pdf_page_limit_enforced_and_rolls_back(
         files={"file": too_many},
     )
     assert res_bad.status_code == 400
+    assert len(session.added) == prior_added
+    assert session.flushed == prior_flushed
     assert session.committed == 1
-    assert session.rolled_back == 1
 
 
-def test_pdf_char_limit_enforced_and_rolls_back(
+def test_pdf_char_limit_enforced_and_skips_db(
     tracked_client: tuple[TestClient, _TrackingSession],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -488,6 +497,8 @@ def test_pdf_char_limit_enforced_and_rolls_back(
     assert session.committed == 1
     assert session.rolled_back == 0
 
+    prior_added = len(session.added)
+    prior_flushed = session.flushed
     over_pdf = ("over.pdf", _minimal_pdf_bytes("a" * 21), "application/pdf")
     res_bad = client.post(
         "/policies",
@@ -496,8 +507,9 @@ def test_pdf_char_limit_enforced_and_rolls_back(
         files={"file": over_pdf},
     )
     assert res_bad.status_code == 400
+    assert len(session.added) == prior_added
+    assert session.flushed == prior_flushed
     assert session.committed == 1
-    assert session.rolled_back == 1
 
 
 def test_409_and_rollback_on_integrity_error(
