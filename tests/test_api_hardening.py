@@ -135,7 +135,7 @@ def test_non_ascii_bearer_token_returns_401_not_500(
     client, _ = tracked_client
     res = client.post(
         "/claimants",
-        headers={"Authorization": "Bearer tóken-हिंदी"},
+        headers=[(b"authorization", b"Bearer t\xf3ken")],
         json={"id": "C1", "name": "Ravi"},
     )
     assert res.status_code == 401
