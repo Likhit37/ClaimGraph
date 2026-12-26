@@ -92,3 +92,10 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **We decided:** the explain step uses no model, because a rewording could reverse a reason
 - **Mistakes and how they were caught:** a first rerun of the attack tests also ran the project's own tests with the wrong settings and three of those failed; running them on their own showed all 86 pass
 - **Also caught:** after the attack tests were merged, the lint check failed on the partner's pull request 4, because one test imports code that was not on `main` yet. Seen in the failed GitHub check and fixed in `pyproject.toml`
+
+## 2026-12-26 · Likhit · Decision rule fixes
+- **Tool:** Claude Code
+- **AI did:** wrote failing tests for M3 and M8, fixed both in `app/workflow/decide.py`, and put the fact check in one function
+- **We decided:** which three facts identify a claim, and that only vehicle numbers are compared loosely
+- **Mistakes and how they were caught:** the first idea changed only the decision rules; reading pull request 33 showed its validate step would still have flagged the vehicle number
+- **Also caught:** the first fix let two vehicle numbers made only of dashes match each other and be approved; a separate AI reviewer found it before the merge
