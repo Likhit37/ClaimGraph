@@ -123,3 +123,9 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** restored `AI_USAGE.md` conflict state and resolved the merge with `main` keeping every entry from both sides; restored `WWW-Authenticate: Bearer` on both `401` responses; rejected lone surrogates via UTF-8 encode checks and amounts with exponent `< -2` (normalizing zero to `Decimal("0.00")`) with `400`; added offline tests for headers, surrogates, decimal precision, `POST /claims` bad inputs, policy/claim rollbacks, and PDF page/character limits
 - **We decided:** keep PR #38 focused on the five "Fix before merging" items in `docs/reviews/2026-12-26-pr38-api-hardening.md`, check `value.as_tuple().exponent < -2` instead of `normalize()` so high-precision values are never silently rounded, and keep length checks before UTF-8 encoding so huge inputs fail fast
 - **Mistakes and how they were caught:** PR #38 dropped `WWW-Authenticate: Bearer`, allowed lone surrogates such as `\ud800`, accepted >2-decimal amounts and `1e-20000`, and missed offline tests for claim validation, policy/claim rollbacks, and page/character limits; caught in Likhit's review (`docs/reviews/2026-12-26-pr38-api-hardening.md`). A prior PowerShell copy-paste error had emptied `AI_USAGE.md` mid-merge; restored with `git checkout -m -- AI_USAGE.md`
+
+## 2026-12-26 · Likhit · Second review of pull request 39
+- **Tool:** Claude Code, with one AI reviewer trying to break it
+- **AI did:** ran the tests and attack tests, tried to wedge the parser processes and tried the merge with `main`
+- **We decided:** notes only, no comments on GitHub
+- **Mistakes and how they were caught:** none found
