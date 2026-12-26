@@ -79,3 +79,9 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** reviewed and ran pull requests 32 and 33, posted the review of 32 when asked, checked the fix, and ran the Stage 1 test on `main`
 - **We decided:** to merge pull request 32 after the fix, and to leave 4 and 33 as drafts
 - **Mistakes and how they were caught:** a status update on our side made pull request 32 unmergeable; GitHub showed the conflict and the wording was matched
+
+## 2026-12-26 · Abhinav · PR #33 extract, validate, coverage nodes
+- **Tool:** Gemini
+- **AI did:** helped build `app/workflow/llm.py`, `extract.py`, `validate.py`, `coverage.py`, `adapters.py`, and their offline tests, then applied all PR #33 review fixes
+- **We decided:** search policy clauses using the claim record's `policy_id` (flagging document mismatches), escape `<`, `>`, `&`, and quotes in prompts, keep user-facing problems short and plain, and catch all step errors so runs fall back to `review`
+- **Mistakes and how they were caught:** initial `coverage_node` trusted the document's `policy_id`, prompts did not escape XML tags or specify digit-only amounts, and non-`LLMError` exceptions escaped the nodes; caught by Likhit's review (`docs/reviews/2026-12-26-pr33-nodes.md`)

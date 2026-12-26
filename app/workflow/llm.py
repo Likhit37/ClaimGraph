@@ -63,7 +63,7 @@ class GeminiJSONClient:
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self.api_key = (api_key or os.environ.get("GEMINI_API_KEY", "")).strip()
-        self.model = (model or os.environ.get("GEMINI_MODEL", "")).strip()
+        self.model = (model or os.environ.get("GEMINI_MODEL", "")).strip().removeprefix("models/")
         if not self.api_key:
             raise ValueError("GEMINI_API_KEY is required.")
         if not self.model:
@@ -112,7 +112,7 @@ class GeminiJSONClient:
         for attempt in range(self.max_retries + 1):
             try:
                 response = client.post(url, headers=headers, json=payload)
-            except httpx.TransportError as exc:
+            except httpx.HTTPError as exc:
                 last_exc = exc
                 if attempt == self.max_retries:
                     raise LLMError(f"Gemini transport error: {exc}") from exc
@@ -140,6 +140,8 @@ class GeminiJSONClient:
         try:
             body = response.json()
             text = body["candidates"][0]["content"]["parts"][0]["text"]
+            if not isinstance(text, str) or not text.strip():
+                raise LLMError("Gemini returned empty text.")
         except (ValueError, KeyError, IndexError, TypeError) as exc:
             raise LLMError(f"Unexpected Gemini response shape: {exc}") from exc
 

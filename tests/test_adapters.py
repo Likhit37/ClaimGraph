@@ -106,3 +106,11 @@ def test_hybrid_clause_retriever_maps_search_results(
         "policy_id": "POL-1",
         "top_k": 4,
     }
+
+def test_db_policy_id_loader_found_and_missing() -> None:
+    claim = SimpleNamespace(id="CLM-1", policy_id="POL-9")
+    loader = adapters.make_db_policy_id_loader(_FakeSession(claim=claim))  # type: ignore[arg-type]
+    assert loader("CLM-1") == "POL-9"
+
+    missing = adapters.make_db_policy_id_loader(_FakeSession(claim=None))  # type: ignore[arg-type]
+    assert missing("CLM-404") is None

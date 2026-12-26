@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import Chunk, Claim, Document
 from app.retrieval.search import hybrid_search
-from app.workflow.coverage import ClauseRetriever
+from app.workflow.coverage import ClauseRetriever, PolicyIdLoader
 from app.workflow.extract import ChunkLoader, SourceChunk
 
 
@@ -63,3 +63,12 @@ def make_hybrid_clause_retriever(
         ]
 
     return retrieve
+
+def make_db_policy_id_loader(db: Session) -> PolicyIdLoader:
+    """Return a PolicyIdLoader that reads policy_id from the claim record."""
+
+    def load_policy_id(claim_id: str) -> str | None:
+        claim = db.get(Claim, claim_id)
+        return claim.policy_id if claim is not None else None
+
+    return load_policy_id

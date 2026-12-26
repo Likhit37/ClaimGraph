@@ -110,3 +110,55 @@ def test_invalid_or_non_object_json_raises_llm_error() -> None:
         )
         with pytest.raises(LLMError):
             llm("sys", "usr")
+
+def test_strips_leading_models_prefix() -> None:
+    seen: dict = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["url"] = str(request.url)
+        return httpx.Response(200, json=_ok_body('{"ok": true}'))
+
+    llm = GeminiJSONClient(
+        api_key="dummy-key",
+        model="models/gemini-test",
+        client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    assert llm("sys", "usr") == {"ok": True}
+    assert seen["url"].endswith("/models/gemini-test:generateContent")
+
+
+def test_null_or_empty_text_raises_llm_error() -> None:
+    for bad in (None, "", "   "):
+        body = {"candidates": [{"content": {"parts": [{"text": bad}]}}]}
+        transport = httpx.MockTransport(
+            lambda _req, b=body: httpx.Response(200, json=b)
+        )
+        llm = GeminiJSONClient(
+            api_key="dummy-key",
+            model="gemini-test",
+            client=httpx.Client(transport=transport),
+        )
+        with pytest.raises(LLMError, match="empty text"):
+            llm("sys", "usr")
+
+
+def test_retries_on_generic_httpx_http_error() -> None:
+    attempts = 0
+    sleeps: list[float] = []
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise httpx.HTTPError("protocol glitch")
+        return httpx.Response(200, json=_ok_body('{"ok": 1}'))
+
+    llm = GeminiJSONClient(
+        api_key="dummy-key",
+        model="gemini-test",
+        client=httpx.Client(transport=httpx.MockTransport(handler)),
+        sleep=sleeps.append,
+    )
+    assert llm("sys", "usr") == {"ok": 1}
+    assert attempts == 2
+    assert len(sleeps) == 1
