@@ -86,6 +86,12 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **We decided:** Likhit joins the workflow steps later; the explain step waits for a decision
 - **Mistakes and how they were caught:** the check on the model's rewording accepted reversed meanings, and one test claim had a repair estimate for a missing car; both found by the AI reviewers before merging
 
+## 2026-12-26 · Abhinav · API hardening follow-up (`fix/api-hardening`)
+- **Tool:** Gemini
+- **AI did:** helped add byte-safe bearer token comparison, strict input/amount/date validation, filename basename sanitization, and hardening tests (`401`, `400`, `413`, `409`, rollback, real-DB)
+- **We decided:** reject NUL bytes, empty/overlong IDs, negative/huge amounts, and inverted policy dates with `400`, strip upload paths to a length-capped basename, and compare bearer tokens as UTF-8 bytes
+- **Mistakes and how they were caught:** initial Stage 1 API tests did not assert rollback or `401` across all routes; caught in Likhit's PR #32 review (`docs/reviews/2026-12-26-pr32-api.md`)
+
 ## 2026-12-26 · Abhinav · Subprocess PDF parse timeout (`fix/pdf-parse-timeout`)
 - **Tool:** Gemini
 - **AI did:** helped add `parse_pdf_bytes_with_timeout` using `multiprocessing` (`spawn` + `Pipe.poll`), wired `408 Request Timeout` handling into `app/api/main.py`, and wrote `tests/test_pdf_timeout.py`
@@ -118,8 +124,20 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **We decided:** notes only, no comments on GitHub
 - **Mistakes and how they were caught:** the second reviewer was told never to call the real service, but its test servers did 15 times, with a made-up key and made-up text; its block covered the tests but not the servers they start. It reported this itself and the server logs confirmed it
 
+## 2026-12-26 · Abhinav · PR #38 review fixes (`fix/api-hardening`)
+- **Tool:** Gemini (Antigravity)
+- **AI did:** restored `AI_USAGE.md` conflict state and resolved the merge with `main` keeping every entry from both sides; restored `WWW-Authenticate: Bearer` on both `401` responses; rejected lone surrogates via UTF-8 encode checks and amounts with exponent `< -2` (normalizing zero to `Decimal("0.00")`) with `400`; added offline tests for headers, surrogates, decimal precision, `POST /claims` bad inputs, policy/claim rollbacks, and PDF page/character limits
+- **We decided:** keep PR #38 focused on the five "Fix before merging" items in `docs/reviews/2026-12-26-pr38-api-hardening.md`, check `value.as_tuple().exponent < -2` instead of `normalize()` so high-precision values are never silently rounded, and keep length checks before UTF-8 encoding so huge inputs fail fast
+- **Mistakes and how they were caught:** PR #38 dropped `WWW-Authenticate: Bearer`, allowed lone surrogates such as `\ud800`, accepted >2-decimal amounts and `1e-20000`, and missed offline tests for claim validation, policy/claim rollbacks, and page/character limits; caught in Likhit's review (`docs/reviews/2026-12-26-pr38-api-hardening.md`). A prior PowerShell copy-paste error had emptied `AI_USAGE.md` mid-merge; restored with `git checkout -m -- AI_USAGE.md`
+
 ## 2026-12-26 · Abhinav · PR #39 review fixes (`fix/pdf-parse-timeout`)
 - **Tool:** Gemini (Antigravity)
 - **AI did:** merged `main` keeping every `AI_USAGE.md` entry; replaced per-upload subprocess spawning with a bounded 4-worker persistent process pool (`_PDFWorkerPool`) with a parent-death guard pipe watchdog; parsed all PDFs before the first DB statement; added `MAX_CLAIM_FILES = 20` and a shared per-request deadline; returned `503` for parser crashes/pool exhaustion/startup failures and `400` (instead of `408`) for parse timeouts with clean user-facing messages free of library class names; updated and expanded `tests/test_pdf_timeout.py` including a 100-concurrent-claims stress test
 - **We decided:** parse all files before touching the DB session, cap persistent parser workers at 4 with lazy spawn and deadline wait, return `400` on parse timeout and `503` on parser unavailability, and keep the worker guard-pipe watchdog so killed servers do not leave orphaned parser processes
 - **Mistakes and how they were caught:** spawning a fresh Python process per file while holding an open DB connection after `db.flush()` exhausted the 15-connection pool under 100 concurrent uploads (25 errors in 50s); caught in Likhit's review (`docs/reviews/2026-12-26-pr39-pdf-timeout.md`)
+
+## 2026-12-26 · Abhinav · PR #39 merge with `origin/main` after PR #38 (`fix/pdf-parse-timeout`)
+- **Tool:** Gemini (Antigravity)
+- **AI did:** merged `origin/main` (`ebe7bad`, containing PR #38) into `fix/pdf-parse-timeout`, resolved `app/api/main.py` (keeping both sides' settings/checks, wiring `_safe_filename` into `_parse_pdf_upload`, dropping `BytesIO`), preserved every entry in `AI_USAGE.md` and `docs/journal/2026-12-26-abhinav.md`, updated PDF-parse-failure assertions in `tests/test_api_hardening.py` to check `added == []` / `flushed == 0` / `committed == 0` (since parse failures no longer open a DB transaction), and ran the real QA Postgres adversarial tests
+- **We decided:** with Abhinav's approval, update only the parse-failure assertions in `tests/test_api_hardening.py` while keeping `rolled_back` assertions for `409` `IntegrityError`, and use a throwaway `qa.env` outside the repo for the QA Postgres checks
+- **Mistakes and how they were caught:** after merging PR #38 into PR #39, five tests in `tests/test_api_hardening.py` assumed `db.rollback()` ran on PDF parse failures because `db.flush()` used to precede parsing; caught by reviewing the merge before editing and verified with `uv run pytest` and the real QA Postgres adversarial tests

@@ -2,6 +2,7 @@ import logging
 import time
 from datetime import date
 from decimal import Decimal
+from pathlib import PurePosixPath
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, status
@@ -33,11 +34,11 @@ MAX_PDF_PAGES = 100
 MAX_PDF_CHARS = 500_000
 MAX_CLAIM_FILES = 20
 PDF_PARSE_TIMEOUT_SECONDS = DEFAULT_PARSE_TIMEOUT_SECONDS
-
-
-# =============================================================================
-# Schemas
-# =============================================================================
+MAX_ID_LEN = 100
+MAX_TEXT_LEN = 500
+MAX_DESC_LEN = 5_000
+MAX_FILENAME_LEN = 128
+MAX_AMOUNT = Decimal("9999999999.99")
 
 
 class ClaimantCreate(BaseModel):
@@ -87,14 +88,92 @@ class ClaimResponse(BaseModel):
     documents: list[DocumentSummary]
 
 
-# =============================================================================
-# Helpers
-# =============================================================================
-
-
 def _sanitize_text(text: str) -> str:
     cleaned = text.replace("\x00", " ")
     return cleaned.encode("utf-8", "replace").decode("utf-8")
+
+
+def _reject_unsupported_chars(value: str, field: str) -> None:
+    if "\x00" in value:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Field '{field}' contains unsupported characters.",
+        )
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Field '{field}' contains unsupported characters.",
+        ) from exc
+
+
+def _validate_text(value: str, field: str, *, max_len: int) -> str:
+    cleaned = value.strip()
+    if not cleaned:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Field '{field}' must not be empty.",
+        )
+    if len(cleaned) > max_len:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Field '{field}' exceeds {max_len} characters.",
+        )
+    _reject_unsupported_chars(cleaned, field)
+    return cleaned
+
+
+def _validate_optional_text(
+    value: str | None, field: str, *, max_len: int
+) -> str | None:
+    if value is None:
+        return None
+    cleaned = value.strip()
+    if len(cleaned) > max_len:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Field '{field}' exceeds {max_len} characters.",
+        )
+    if not cleaned:
+        return None
+    _reject_unsupported_chars(cleaned, field)
+    return cleaned
+
+
+def _validate_amount(value: Decimal, field: str) -> Decimal:
+    if not value.is_finite():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Field '{field}' must be a finite number.",
+        )
+    if value < 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Field '{field}' must not be negative.",
+        )
+    if value > MAX_AMOUNT:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Field '{field}' exceeds the maximum allowed amount.",
+        )
+    exponent = value.as_tuple().exponent
+    if not isinstance(exponent, int) or exponent < -2:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Field '{field}' must have at most two decimal places.",
+        )
+    if value == 0:
+        return Decimal("0.00")
+    return value
+
+
+def _safe_filename(raw: str | None) -> str:
+    base = PurePosixPath((raw or "").replace("\\", "/")).name
+    base = "".join(ch for ch in base if ch >= " " and ch != "\x7f").strip()
+    if not base or base in {".", ".."}:
+        return "document.pdf"
+    return base[:MAX_FILENAME_LEN]
 
 
 def _parse_pdf_upload(
@@ -103,7 +182,7 @@ def _parse_pdf_upload(
     timeout_seconds: float | None = None,
 ) -> tuple[int, ParsedDocument]:
     pdf_bytes = upload.file.read()
-    filename = upload.filename or "document.pdf"
+    filename = _safe_filename(upload.filename)
     if len(pdf_bytes) > MAX_PDF_BYTES:
         raise HTTPException(
             status_code=status.HTTP_413_CONTENT_TOO_LARGE,
@@ -201,11 +280,6 @@ def _store_parsed_document(
     )
 
 
-# =============================================================================
-# Routes
-# =============================================================================
-
-
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
@@ -221,11 +295,17 @@ def create_claimant(
     payload: ClaimantCreate,
     db: Annotated[Session, Depends(get_db)],
 ) -> ClaimantResponse:
+    claimant_id = _validate_text(payload.id, "id", max_len=MAX_ID_LEN)
+    name = _validate_text(payload.name, "name", max_len=MAX_TEXT_LEN)
+    phone = _validate_optional_text(payload.phone, "phone", max_len=MAX_TEXT_LEN)
+    bank_account = _validate_optional_text(
+        payload.bank_account, "bank_account", max_len=MAX_TEXT_LEN
+    )
     claimant = Claimant(
-        id=payload.id,
-        name=payload.name,
-        phone=payload.phone,
-        bank_account=payload.bank_account,
+        id=claimant_id,
+        name=name,
+        phone=phone,
+        bank_account=bank_account,
     )
     db.add(claimant)
     try:
@@ -234,7 +314,7 @@ def create_claimant(
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=f"Claimant '{payload.id}' already exists.",
+            detail=f"Claimant '{claimant_id}' already exists.",
         ) from exc
     return ClaimantResponse(
         id=claimant.id,
@@ -261,17 +341,28 @@ def create_policy(
     file: Annotated[UploadFile, File()],
     db: Annotated[Session, Depends(get_db)],
 ) -> PolicyResponse:
+    policy_id = _validate_text(id, "id", max_len=MAX_ID_LEN)
+    clean_holder = _validate_text(holder_id, "holder_id", max_len=MAX_ID_LEN)
+    clean_reg = _validate_text(vehicle_reg, "vehicle_reg", max_len=MAX_TEXT_LEN)
+    if end_date < start_date:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Policy end_date must not be before start_date.",
+        )
+    clean_limit = _validate_amount(coverage_limit, "coverage_limit")
+    clean_deductible = _validate_amount(deductible, "deductible")
+
     # Parse before touching the DB so no connection is held while waiting or parsing.
     total_pages, parsed_doc = _parse_pdf_upload(file)
 
     policy = Policy(
-        id=id,
-        holder_id=holder_id,
-        vehicle_reg=vehicle_reg,
+        id=policy_id,
+        holder_id=clean_holder,
+        vehicle_reg=clean_reg,
         start_date=start_date,
         end_date=end_date,
-        coverage_limit=coverage_limit,
-        deductible=deductible,
+        coverage_limit=clean_limit,
+        deductible=clean_deductible,
     )
     db.add(policy)
     try:
@@ -287,7 +378,7 @@ def create_policy(
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=f"Could not create policy '{id}' (duplicate id or missing holder '{holder_id}').",
+            detail=f"Could not create policy '{policy_id}' (duplicate id or missing holder '{clean_holder}').",
         ) from exc
 
     return PolicyResponse(
@@ -319,6 +410,18 @@ def create_claim(
     claimed_amount: Annotated[Decimal | None, Form()] = None,
     description: Annotated[str | None, Form()] = None,
 ) -> ClaimResponse:
+    claim_id = _validate_text(id, "id", max_len=MAX_ID_LEN)
+    clean_policy = _validate_text(policy_id, "policy_id", max_len=MAX_ID_LEN)
+    clean_claimant = _validate_text(claimant_id, "claimant_id", max_len=MAX_ID_LEN)
+    clean_garage = _validate_optional_text(garage_id, "garage_id", max_len=MAX_ID_LEN)
+    clean_desc = _validate_optional_text(
+        description, "description", max_len=MAX_DESC_LEN
+    )
+    clean_amount = (
+        _validate_amount(claimed_amount, "claimed_amount")
+        if claimed_amount is not None
+        else None
+    )
     if not files:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -338,13 +441,13 @@ def create_claim(
         parsed_docs.append(_parse_pdf_upload(upload, timeout_seconds=remaining))
 
     claim = Claim(
-        id=id,
-        policy_id=policy_id,
-        claimant_id=claimant_id,
-        garage_id=garage_id,
+        id=claim_id,
+        policy_id=clean_policy,
+        claimant_id=clean_claimant,
+        garage_id=clean_garage,
         incident_date=incident_date,
-        claimed_amount=claimed_amount,
-        description=description,
+        claimed_amount=clean_amount,
+        description=clean_desc,
         status="received",
     )
     db.add(claim)
@@ -363,8 +466,8 @@ def create_claim(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=(
-                f"Could not create claim '{id}' "
-                f"(duplicate id or missing policy '{policy_id}' / claimant '{claimant_id}')."
+                f"Could not create claim '{claim_id}' "
+                f"(duplicate id or missing policy '{clean_policy}' / claimant '{clean_claimant}')."
             ),
         ) from exc
 
