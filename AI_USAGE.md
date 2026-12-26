@@ -68,3 +68,9 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** fixed repeated reasons, wrote 10 test claims with their answers, drafted the explain step and had it reviewed
 - **We decided:** Likhit joins the workflow steps later; the explain step waits for a decision
 - **Mistakes and how they were caught:** the check on the model's rewording accepted reversed meanings, and one test claim had a repair estimate for a missing car; both found by the AI reviewers before merging
+
+## 2026-12-26 · Likhit · Testing report and the explain step without a model
+- **Tool:** Claude Code, with AI testers and reviewers
+- **AI did:** attacked the API, PDF handling, rules and drafts and wrote the report (`docs/testing/`); rewrote the explain step without a model
+- **We decided:** the explain step uses no model, because a rewording could reverse a reason
+- **Mistakes and how they were caught:** a first rerun of the attack tests also ran the project's own tests with the wrong settings and three of those failed; running them on their own showed all 86 pass
