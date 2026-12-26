@@ -146,7 +146,9 @@ def parse_pdf_file(
 # =============================================================================
 
 DEFAULT_PARSE_TIMEOUT_SECONDS = 15.0
+DEFAULT_QUEUE_WAIT_SECONDS = 5.0
 DEFAULT_PARSE_POOL_SIZE = 4
+DEFAULT_MAX_WAITING = 64
 
 
 class PDFParseTimeoutError(TimeoutError):
@@ -369,20 +371,33 @@ class _WorkerHandle:
 
 
 class _PDFWorkerPool:
-    def __init__(self, max_workers: int = DEFAULT_PARSE_POOL_SIZE) -> None:
+    def __init__(
+        self,
+        max_workers: int = DEFAULT_PARSE_POOL_SIZE,
+        max_waiting: int = DEFAULT_MAX_WAITING,
+    ) -> None:
         self._max_workers = max_workers
+        self._max_waiting = max_waiting
         self._lock = threading.Lock()
         self._cond = threading.Condition(self._lock)
         self._idle: deque[_WorkerHandle] = deque()
         self._slots_in_use = 0
+        self._waiting = 0
 
-    def _acquire(self, deadline: float) -> _WorkerHandle | None:
+    def _acquire(self, wait_deadline: float) -> _WorkerHandle | None:
         with self._cond:
-            while self._slots_in_use >= self._max_workers:
-                remaining = deadline - time.monotonic()
-                if remaining <= 0:
-                    raise PDFParserUnavailableError("PDF parser pool is busy.")
-                self._cond.wait(timeout=remaining)
+            if self._slots_in_use >= self._max_workers:
+                if self._waiting >= self._max_waiting:
+                    raise PDFParserUnavailableError("PDF parser queue is full.")
+                self._waiting += 1
+                try:
+                    while self._slots_in_use >= self._max_workers:
+                        remaining = wait_deadline - time.monotonic()
+                        if remaining <= 0:
+                            raise PDFParserUnavailableError("PDF parser pool is busy.")
+                        self._cond.wait(timeout=remaining)
+                finally:
+                    self._waiting -= 1
             self._slots_in_use += 1
             while self._idle:
                 candidate = self._idle.popleft()
@@ -407,13 +422,19 @@ class _PDFWorkerPool:
         filename: str,
         *,
         timeout_seconds: float,
+        wait_timeout_seconds: float | None = None,
         max_pages: int | None,
         max_chars: int | None,
         chunk_size: int,
         chunk_overlap: int,
     ) -> tuple[int, ParsedDocument]:
-        deadline = time.monotonic() + timeout_seconds
-        worker = self._acquire(deadline)
+        wait_limit = (
+            min(DEFAULT_QUEUE_WAIT_SECONDS, timeout_seconds)
+            if wait_timeout_seconds is None
+            else wait_timeout_seconds
+        )
+        wait_deadline = time.monotonic() + max(0.0, wait_limit)
+        worker = self._acquire(wait_deadline)
         healthy = False
         try:
             if worker is None:
@@ -425,11 +446,8 @@ class _PDFWorkerPool:
                         "PDF parsing is temporarily unavailable."
                     ) from exc
 
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                # Re-use the healthy idle/fresh worker; we never started parsing.
-                healthy = True
-                raise PDFParserUnavailableError("PDF parser pool is busy.")
+            # Start the parse clock only after a worker is acquired and ready.
+            parse_deadline = time.monotonic() + timeout_seconds
 
             job = (pdf_bytes, filename, chunk_size, chunk_overlap, max_pages, max_chars)
             try:
@@ -440,7 +458,7 @@ class _PDFWorkerPool:
                     "PDF parsing is temporarily unavailable."
                 ) from exc
 
-            remaining = deadline - time.monotonic()
+            remaining = parse_deadline - time.monotonic()
             if remaining <= 0 or not worker.conn.poll(remaining):
                 raise PDFParseTimeoutError(
                     f"PDF '{filename}' exceeded the {timeout_seconds:g}s parse time limit."
@@ -545,6 +563,7 @@ def parse_pdf_bytes_with_timeout(
     filename: str,
     *,
     timeout_seconds: float = DEFAULT_PARSE_TIMEOUT_SECONDS,
+    wait_timeout_seconds: float | None = None,
     max_pages: int | None = None,
     max_chars: int | None = None,
     chunk_size: int = 800,
@@ -566,6 +585,7 @@ def parse_pdf_bytes_with_timeout(
         pdf_bytes,
         filename,
         timeout_seconds=timeout_seconds,
+        wait_timeout_seconds=wait_timeout_seconds,
         max_pages=max_pages,
         max_chars=max_chars,
         chunk_size=chunk_size,

@@ -130,6 +130,12 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **We decided:** keep PR #38 focused on the five "Fix before merging" items in `docs/reviews/2026-12-26-pr38-api-hardening.md`, check `value.as_tuple().exponent < -2` instead of `normalize()` so high-precision values are never silently rounded, and keep length checks before UTF-8 encoding so huge inputs fail fast
 - **Mistakes and how they were caught:** PR #38 dropped `WWW-Authenticate: Bearer`, allowed lone surrogates such as `\ud800`, accepted >2-decimal amounts and `1e-20000`, and missed offline tests for claim validation, policy/claim rollbacks, and page/character limits; caught in Likhit's review (`docs/reviews/2026-12-26-pr38-api-hardening.md`). A prior PowerShell copy-paste error had emptied `AI_USAGE.md` mid-merge; restored with `git checkout -m -- AI_USAGE.md`
 
+## 2026-12-26 · Likhit · Second review of pull request 39
+- **Tool:** Claude Code, with one AI reviewer trying to break it
+- **AI did:** ran the tests and attack tests, tried to wedge the parser processes and tried the merge with `main`
+- **We decided:** notes only, no comments on GitHub
+- **Mistakes and how they were caught:** none found
+
 ## 2026-12-26 · Abhinav · PR #39 review fixes (`fix/pdf-parse-timeout`)
 - **Tool:** Gemini (Antigravity)
 - **AI did:** merged `main` keeping every `AI_USAGE.md` entry; replaced per-upload subprocess spawning with a bounded 4-worker persistent process pool (`_PDFWorkerPool`) with a parent-death guard pipe watchdog; parsed all PDFs before the first DB statement; added `MAX_CLAIM_FILES = 20` and a shared per-request deadline; returned `503` for parser crashes/pool exhaustion/startup failures and `400` (instead of `408`) for parse timeouts with clean user-facing messages free of library class names; updated and expanded `tests/test_pdf_timeout.py` including a 100-concurrent-claims stress test
@@ -141,3 +147,9 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** merged `origin/main` (`ebe7bad`, containing PR #38) into `fix/pdf-parse-timeout`, resolved `app/api/main.py` (keeping both sides' settings/checks, wiring `_safe_filename` into `_parse_pdf_upload`, dropping `BytesIO`), preserved every entry in `AI_USAGE.md` and `docs/journal/2026-12-26-abhinav.md`, updated PDF-parse-failure assertions in `tests/test_api_hardening.py` to check `added == []` / `flushed == 0` / `committed == 0` (since parse failures no longer open a DB transaction), and ran the real QA Postgres adversarial tests
 - **We decided:** with Abhinav's approval, update only the parse-failure assertions in `tests/test_api_hardening.py` while keeping `rolled_back` assertions for `409` `IntegrityError`, and use a throwaway `qa.env` outside the repo for the QA Postgres checks
 - **Mistakes and how they were caught:** after merging PR #38 into PR #39, five tests in `tests/test_api_hardening.py` assumed `db.rollback()` ran on PDF parse failures because `db.flush()` used to precede parsing; caught by reviewing the merge before editing and verified with `uv run pytest` and the real QA Postgres adversarial tests
+
+## 2026-12-26 · Abhinav · PR #39 second-review fixes (`fix/pdf-parse-timeout`)
+- **Tool:** Gemini (Antigravity)
+- **AI did:** merged `origin/main` (`ce80231`) keeping every `AI_USAGE.md` entry; separated queue wait (`DEFAULT_QUEUE_WAIT_SECONDS = 5.0`) and queue capacity (`DEFAULT_MAX_WAITING = 64`) from the parse timer so waiting starts its own `503` clock and parsing only starts after a worker is ready; made `/health` `async def` so queued uploads never block health checks; fixed the two Windows test issues (`OpenProcess` + `GetExitCodeProcess` instead of `os.kill(pid, 0)`, and cached parse result in the shared-deadline test); added pool wait-timeout and queue-limit tests
+- **We decided:** cap waiters at 64 (above the 40-thread FastAPI default pool so 100 ordinary claims still return `201`) and switch `/health` to `async def` so health stays instant under slow-upload load
+- **Mistakes and how they were caught:** a single deadline previously covered queueing, worker spawning, and parsing, causing queued good files to return `400` and kill healthy workers; `os.kill(pid, 0)` sent a console signal on Windows and the 1 s deadline test was too tight for Windows process startup. Caught in `docs/reviews/2026-12-26-pr39-second.md`

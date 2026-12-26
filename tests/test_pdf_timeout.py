@@ -1,8 +1,10 @@
 """Tests for persistent subprocess PDF parsing with timeout and concurrency safety."""
 
+import ctypes
 import io
 import multiprocessing
 import os
+import sys
 import threading
 import time
 from collections.abc import Iterator
@@ -252,6 +254,30 @@ def test_parse_pdf_bytes_with_timeout_kills_slow_worker() -> None:
         )
 
 
+def _pid_is_alive(pid: int) -> bool:
+    if sys.platform == "win32":
+        process_query_limited = 0x1000
+        still_active = 259
+        kernel32 = ctypes.windll.kernel32
+        handle = kernel32.OpenProcess(process_query_limited, False, pid)
+        if not handle:
+            return False
+        try:
+            exit_code = ctypes.c_ulong()
+            if not kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
+                return False
+            return exit_code.value == still_active
+        finally:
+            kernel32.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        return True
+    return True
+
+
 def test_child_worker_exits_when_parent_process_is_killed() -> None:
     ctx = multiprocessing.get_context("spawn")
     parent_conn, child_conn = ctx.Pipe(duplex=False)
@@ -268,9 +294,7 @@ def test_child_worker_exits_when_parent_process_is_killed() -> None:
         deadline = time.monotonic() + 3.0
         alive = True
         while time.monotonic() < deadline:
-            try:
-                os.kill(grandchild_pid, 0)
-            except OSError:
+            if not _pid_is_alive(grandchild_pid):
                 alive = False
                 break
             time.sleep(0.05)
@@ -387,13 +411,14 @@ def test_claim_limits_file_count_and_shares_one_deadline(
     monkeypatch.setenv("API_BEARER_TOKEN", "test-token")
     monkeypatch.setattr(api_main, "MAX_CLAIM_FILES", 2)
     monkeypatch.setattr(api_main, "PDF_PARSE_TIMEOUT_SECONDS", 1.0)
+    pdf_bytes = _minimal_pdf_bytes()
+    cached_result = (1, pdf_mod.parse_pdf_bytes(pdf_bytes, filename="a.pdf"))
     seen_timeouts: list[float] = []
-    real_parse = pdf_mod.parse_pdf_bytes_with_timeout
 
-    def _slow_parse(*args: Any, **kwargs: Any) -> Any:
+    def _slow_parse(*_args: Any, **kwargs: Any) -> Any:
         seen_timeouts.append(kwargs["timeout_seconds"])
         time.sleep(0.25)
-        return real_parse(*args, **kwargs)
+        return cached_result
 
     monkeypatch.setattr(api_main, "parse_pdf_bytes_with_timeout", _slow_parse)
 
@@ -403,7 +428,7 @@ def test_claim_limits_file_count_and_shares_one_deadline(
     api_main.app.dependency_overrides[get_db] = _override_db
     try:
         client = TestClient(api_main.app)
-        pdf = ("a.pdf", _minimal_pdf_bytes(), "application/pdf")
+        pdf = ("a.pdf", pdf_bytes, "application/pdf")
         too_many = client.post(
             "/claims",
             headers={"Authorization": "Bearer test-token"},
@@ -424,6 +449,78 @@ def test_claim_limits_file_count_and_shares_one_deadline(
         assert seen_timeouts[1] < seen_timeouts[0]
     finally:
         api_main.app.dependency_overrides.clear()
+
+
+def test_queued_good_file_gets_503_not_400_and_queue_limit_enforced() -> None:
+    pdf = _minimal_pdf_bytes("Healthy file.")
+    pool = pdf_mod._PDFWorkerPool(max_workers=1, max_waiting=1)
+    try:
+        # Warm one worker so we can verify it stays alive after a waiter times out.
+        pool.parse(
+            pdf,
+            "warm.pdf",
+            timeout_seconds=10.0,
+            max_pages=10,
+            max_chars=1000,
+            chunk_size=800,
+            chunk_overlap=150,
+        )
+        warm_pid = pool._idle[0].pid
+
+        # Hold the single slot to simulate a slow upload occupying the pool.
+        with pool._cond:
+            pool._slots_in_use = 1
+        try:
+            with pytest.raises(PDFParserUnavailableError, match="busy"):
+                pool.parse(
+                    pdf,
+                    "good.pdf",
+                    timeout_seconds=10.0,
+                    wait_timeout_seconds=0.1,
+                    max_pages=10,
+                    max_chars=1000,
+                    chunk_size=800,
+                    chunk_overlap=150,
+                )
+
+            # Saturate max_waiting=1 and confirm a second waiter fails immediately with 503.
+            pool._waiting = 1
+            try:
+                start = time.perf_counter()
+                with pytest.raises(PDFParserUnavailableError, match="full"):
+                    pool.parse(
+                        pdf,
+                        "overflow.pdf",
+                        timeout_seconds=10.0,
+                        wait_timeout_seconds=5.0,
+                        max_pages=10,
+                        max_chars=1000,
+                        chunk_size=800,
+                        chunk_overlap=150,
+                    )
+                assert time.perf_counter() - start < 0.2
+            finally:
+                pool._waiting = 0
+        finally:
+            with pool._cond:
+                pool._slots_in_use = 0
+                pool._cond.notify_all()
+
+        # Healthy worker was not killed when the queued file timed out waiting.
+        total_pages, parsed = pool.parse(
+            pdf,
+            "after.pdf",
+            timeout_seconds=10.0,
+            max_pages=10,
+            max_chars=1000,
+            chunk_size=800,
+            chunk_overlap=150,
+        )
+        assert total_pages == 1
+        assert "Healthy file." in parsed.pages[0].text
+        assert pool._idle[0].pid == warm_pid
+    finally:
+        pool.shutdown()
 
 
 def test_hundred_concurrent_claims_all_succeed_without_holding_db_during_parse(
