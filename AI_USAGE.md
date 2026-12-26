@@ -135,8 +135,32 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **We decided:** notes only, no comments on GitHub
 - **Mistakes and how they were caught:** none found
 
+## 2026-12-26 · Likhit · Adding LangGraph
+- **Tool:** Claude Code
+- **AI did:** added `langgraph`, checked the licences of what came with it and checked an unfamiliar package name against outside sources
+- **We decided:** to use LangGraph and not the online tracing service
+- **Mistakes and how they were caught:** none found
+
+## 2026-12-26 · Likhit · Investigate placeholder
+- **Tool:** Claude Code
+- **AI did:** wrote the placeholder step and its tests
+- **We decided:** it returns an empty report, as `PLAN.md` says for Stage 2
+- **Mistakes and how they were caught:** none found
+
+## 2026-12-26 · Likhit · Joining the workflow steps
+- **Tool:** Claude Code
+- **AI did:** wrote the pipeline and its tests, and tried it with pull request 33's steps and a fake model on the 10 test claims (10 of 10 as expected)
+- **We decided:** pass the unmerged steps in, and say on every decision that links were not checked
+- **Mistakes and how they were caught:** none found
+
+## 2026-12-26 · Likhit · Re-reviews of pull requests 39 and 44
+- **Tool:** Claude Code, with one AI reviewer for each pull request
+- **AI did:** ran the tests and attack tests, ran real servers with a fake embedding service, tried both merges
+- **We decided:** notes only, no comments on GitHub
+- **Mistakes and how they were caught:** a reviewer expected a failing test to break `main` on GitHub too; its log showed it passes on Linux and fails only on Windows
+
 ## 2026-12-26 · Abhinav · PR #33 second-review fixes (`feat/task-10-extract-coverage`)
 - **Tool:** Gemini (Antigravity)
-- **AI did:** merged `origin/main` (`ce80231`) keeping every `AI_USAGE.md` and journal entry and matching `docs/journal/2026-12-25-abhinav.md` to `origin/main`; updated `validate_facts` to reuse `fact_problems` from `app/workflow/decide.py`; unescaped HTML entities in cited filenames via `html.unescape` in `extract.py` and `coverage.py`; checked policy-number mismatches even when `description` is `None`; logged caught errors by error type only (no document text or keys); strengthened tests in `test_validate.py`, `test_extract.py`, `test_coverage.py`, and `test_llm.py`
+- **AI did:** merged `origin/main` (`ce80231`, then `91becd7` to clear an `AI_USAGE.md` merge conflict blocking CI) keeping every `AI_USAGE.md` and journal entry and matching `docs/journal/2026-12-25-abhinav.md` to `origin/main`; updated `validate_facts` to reuse `fact_problems` from `app/workflow/decide.py`; unescaped HTML entities in cited filenames via `html.unescape` in `extract.py` and `coverage.py`; checked policy-number mismatches even when `description` is `None`; logged caught errors by error type only (no document text or keys); strengthened tests in `test_validate.py`, `test_extract.py`, `test_coverage.py`, and `test_llm.py`
 - **We decided:** reuse `fact_problems` from `app/workflow/decide.py` without editing `decide.py`, store unescaped filenames on returned citations, and assert the full Gemini URL so missing `"models/"` stripping fails immediately
-- **Mistakes and how they were caught:** `validate.py` compared vehicle numbers verbatim (undoing the `decide.py` fix), HTML-escaped citation filenames failed verification, missing descriptions skipped the policy-mismatch check, caught errors were unlogged, and three tests passed even with their fixes removed; caught in Likhit's second review (`docs/reviews/2026-12-26-pr33-second.md`)
+- **Mistakes and how they were caught:** `validate.py` compared vehicle numbers verbatim (undoing the `decide.py` fix), HTML-escaped citation filenames failed verification, missing descriptions skipped the policy-mismatch check, caught errors were unlogged, and three tests passed even with their fixes removed; caught in Likhit's second review (`docs/reviews/2026-12-26-pr33-second.md`). PR #33 later conflicted in `AI_USAGE.md` after PR #52 merged; caught via `gh pr view` showing no CI checks on `377e255`
