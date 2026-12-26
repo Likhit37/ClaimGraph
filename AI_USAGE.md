@@ -99,3 +99,9 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **We decided:** which three facts identify a claim, and that only vehicle numbers are compared loosely
 - **Mistakes and how they were caught:** the first idea changed only the decision rules; reading pull request 33 showed its validate step would still have flagged the vehicle number
 - **Also caught:** the first fix let two vehicle numbers made only of dashes match each other and be approved; a separate AI reviewer found it before the merge
+
+## 2026-12-26 · Likhit · Reviews of pull requests 38, 39 and 33
+- **Tool:** Claude Code, with AI reviewers and a second one checking their findings
+- **AI did:** ran each pull request, tried to break it and wrote the notes in `docs/reviews/`
+- **We decided:** notes only, no comments on GitHub
+- **Mistakes and how they were caught:** the first reviews missed that pull request 33 would undo the vehicle number fix; the checking reviewer found it
