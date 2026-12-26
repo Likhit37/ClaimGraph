@@ -5,14 +5,16 @@
 It deletes everything in that database, so point it at a test one.
 """
 
+import json
 import os
+from pathlib import Path
 
 import pytest
 
 from app.graph import queries
 from app.graph.client import _driver
 from app.graph.flags import flags_from
-from app.graph.load import replace
+from app.graph.load import normalised, replace
 from app.schemas.models import FlagType, ToolName
 
 pytestmark = pytest.mark.skipif(not os.getenv("NEO4J_TEST_URI"), reason="no test Neo4j")
@@ -105,3 +107,48 @@ def test_a_busy_garage_alone_is_never_a_flag(driver):
     flags, _ = ask(driver, "CLM-7")
 
     assert flags == set()
+
+
+def test_each_generated_test_claim_gets_exactly_its_flags(driver):
+    """The counting behind Stage 3: rings are flagged and lookalikes are not."""
+    cases = Path(__file__).parents[1] / "evaluation" / "cases"
+
+    def read(name):
+        files = (folder / f"{name}.json" for folder in (cases, cases / "links"))
+        return [record for file in files for record in json.loads(file.read_text("utf-8"))]
+
+    vehicles = {p["id"]: p["vehicle_reg"] for p in read("policies")}
+    replace(
+        driver,
+        [
+            {
+                "id": c["id"],
+                "phone": normalised(c["phone"]),
+                "account": normalised(c["bank_account"]),
+            }
+            for c in read("claimants")
+        ],
+        [
+            {
+                "id": c["id"],
+                "claimant": c["claimant_id"],
+                "policy": c["policy_id"],
+                "vehicle": normalised(vehicles[c["policy_id"]]),
+                "garage": normalised(c["garage_id"]),
+                "date": c["incident_date"],
+                "description": c["description"],
+            }
+            for c in read("claims")
+        ],
+    )
+
+    expected = read("expected")
+    wrong = {}
+    for case in expected:
+        flags, _ = ask(driver, case["claim_id"])
+        if {flag.value for flag in flags} != set(case.get("flags", [])):
+            wrong[case["claim_id"]] = (case["scenario"], sorted(flags))
+
+    assert wrong == {}
+    assert len(expected) == 21
+    assert sum(bool(case.get("flags")) for case in expected) == 5
