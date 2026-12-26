@@ -1,3 +1,4 @@
+import logging
 from types import SimpleNamespace
 
 import httpx
@@ -13,34 +14,44 @@ from app.retrieval.embeddings import GeminiEmbedder
 
 class FakeSession:
     def __init__(self) -> None:
+        self.events: list[str] = []
         self.added: list[object] = []
+        self.flushed = 0
         self.committed = False
         self.rolled_back = False
         self._next_doc_id = 1
 
     def add(self, obj: object) -> None:
+        self.events.append("add")
         self.added.append(obj)
 
     def flush(self) -> None:
+        self.events.append("flush")
+        self.flushed += 1
         for obj in self.added:
             if isinstance(obj, Document) and obj.id is None:
                 obj.id = self._next_doc_id
                 self._next_doc_id += 1
 
     def commit(self) -> None:
+        self.events.append("commit")
         self.committed = True
 
     def rollback(self) -> None:
+        self.events.append("rollback")
         self.rolled_back = True
 
 
 class FakeEmbedder:
     dimension = 768
 
-    def __init__(self) -> None:
+    def __init__(self, events: list[str] | None = None) -> None:
         self.calls: list[list[str]] = []
+        self.events = events
 
     def embed_texts(self, texts: list[str]) -> list[list[float]]:
+        if self.events is not None:
+            self.events.append("embed")
         self.calls.append(texts)
         return [[float(idx + 1)] * self.dimension for idx in range(len(texts))]
 
@@ -52,7 +63,16 @@ class FailingEmbedder:
     dimension = 768
 
     def embed_texts(self, texts: list[str]) -> list[list[float]]:
-        raise httpx.ConnectError("upstream unreachable")
+        request = httpx.Request(
+            "POST",
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-2:batchEmbedContents",
+        )
+        response = httpx.Response(status_code=500, request=request)
+        raise httpx.HTTPStatusError(
+            "Failed calling https://generativelanguage.googleapis.com/ with key=FAKE-LEAK-KEY-123",
+            request=request,
+            response=response,
+        )
 
     def embed_query(self, text: str) -> list[float]:
         return [0.0] * self.dimension
@@ -148,11 +168,13 @@ def test_claim_upload_embeds_chunks(monkeypatch: pytest.MonkeyPatch) -> None:
     assert all(c.embedding is not None and len(c.embedding) == 768 for c in chunks)
 
 
-def test_embed_failure_returns_502_and_rolls_back(
+def test_embed_failure_returns_fixed_502_without_leaking_key_or_url(
     monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     _stub_pdf_parsing(monkeypatch)
     db = FakeSession()
+    caplog.set_level(logging.ERROR, logger="app.api.main")
     try:
         client = _setup_client(db, FailingEmbedder())
         resp = client.post(
@@ -172,9 +194,83 @@ def test_embed_failure_returns_502_and_rolls_back(
         api_main.app.dependency_overrides.clear()
 
     assert resp.status_code == 502
-    assert "Could not embed PDF" in resp.json()["detail"]
-    assert db.rolled_back is True
+    detail = resp.json()["detail"]
+    assert detail == "Could not embed PDF 'policy.pdf': embedding service failed."
+    assert "FAKE-LEAK-KEY-123" not in resp.text
+    assert "googleapis.com" not in resp.text
+    assert "FAKE-LEAK-KEY-123" not in caplog.text
+    assert "googleapis.com" not in caplog.text
+    assert "HTTPStatusError" in caplog.text
+    assert "status_code=500" in caplog.text
+    assert db.added == []
+    assert db.flushed == 0
     assert db.committed is False
+
+
+def test_claim_embeds_all_files_before_db_write_and_skips_embed_on_bad_later_file(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _stub_pdf_parsing(monkeypatch)
+    db = FakeSession()
+    embedder = FakeEmbedder(events=db.events)
+    try:
+        client = _setup_client(db, embedder)
+        resp = client.post(
+            "/claims",
+            data={
+                "id": "CLM-ORDER",
+                "policy_id": "POL-1",
+                "claimant_id": "CLMT-1",
+            },
+            files=[
+                ("files", ("first.pdf", b"%PDF-1.4 dummy", "application/pdf")),
+                ("files", ("second.pdf", b"%PDF-1.4 dummy", "application/pdf")),
+            ],
+        )
+    finally:
+        api_main.app.dependency_overrides.clear()
+
+    assert resp.status_code == 201
+    assert db.events.index("embed") < db.events.index("add")
+    assert db.events.count("embed") == 2
+
+    bad_db = FakeSession()
+    bad_embedder = FakeEmbedder(events=bad_db.events)
+    monkeypatch.setattr(api_main, "MAX_PDF_BYTES", 10)
+    try:
+        client = _setup_client(bad_db, bad_embedder)
+        resp_bad = client.post(
+            "/claims",
+            data={
+                "id": "CLM-BAD2",
+                "policy_id": "POL-1",
+                "claimant_id": "CLMT-1",
+            },
+            files=[
+                ("files", ("ok.pdf", b"12345", "application/pdf")),
+                ("files", ("big.pdf", b"x" * 20, "application/pdf")),
+            ],
+        )
+    finally:
+        api_main.app.dependency_overrides.clear()
+
+    assert resp_bad.status_code == 413
+    assert bad_embedder.calls == []
+    assert bad_db.added == []
+
+
+def test_startup_warns_when_gemini_settings_missing(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_EMBEDDING_MODEL", raising=False)
+    caplog.set_level(logging.WARNING, logger="app.api.main")
+    with TestClient(api_main.app):
+        pass
+    assert "GEMINI_API_KEY" in caplog.text
+    assert "GEMINI_EMBEDDING_MODEL" in caplog.text
+    assert "without embeddings" in caplog.text
 
 
 def test_get_embedder_respects_env(monkeypatch: pytest.MonkeyPatch) -> None:
