@@ -63,6 +63,26 @@ def reciprocal_rank_fusion(
 # PostgreSQL Hybrid Search (Filtered by policy_id)
 # =============================================================================
 
+MAX_FTS_QUERY_CHARS = 2_000
+MAX_FTS_TERM_BYTES = 128
+
+
+def _sanitize_fts_query(query: str) -> str:
+    """Bound and sanitize full-text search input so Postgres tsquery cannot overflow."""
+    head = query[: MAX_FTS_QUERY_CHARS * 2]
+    head = head.replace("\x00", " ").encode("utf-8", "replace").decode("utf-8")
+    kept: list[str] = []
+    total = 0
+    for word in head.split():
+        if len(word.encode("utf-8")) > MAX_FTS_TERM_BYTES:
+            continue
+        extra = len(word) + (1 if kept else 0)
+        if total + extra > MAX_FTS_QUERY_CHARS:
+            break
+        kept.append(word)
+        total += extra
+    return " ".join(kept)
+
 
 def vector_search(
     db: Session,
@@ -102,6 +122,9 @@ def full_text_search(
     policy_id: str,
     limit: int = 20,
 ) -> list[SearchResult]:
+    safe_query = _sanitize_fts_query(query)
+    if not safe_query:
+        return []
     sql = text(
         """
         WITH q AS (
@@ -130,7 +153,7 @@ def full_text_search(
     )
     rows = db.execute(
         sql,
-        {"query": query, "policy_id": policy_id, "limit": limit},
+        {"query": safe_query, "policy_id": policy_id, "limit": limit},
     ).mappings()
     return [SearchResult(**dict(row)) for row in rows]
 
