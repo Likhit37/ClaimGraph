@@ -9,7 +9,7 @@ Last updated: 2026-12-26
 ## In progress
 **Likhit:** review the partner's pull requests
 
-**Partner:** pull request 33 (extract, validate, coverage), and pull requests 38 and 39 (API fixes), all waiting for review
+**Partner:** pull requests 39 (PDF time limit), 44 (embeddings at upload) and 33 (extract, validate, coverage); review notes are in `docs/reviews/`
 
 ## Blocked
 - Nothing
