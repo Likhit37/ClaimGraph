@@ -8,6 +8,7 @@ person (decision rule 1).
 """
 
 import logging
+import time
 import traceback
 from collections.abc import Callable
 from typing import Any
@@ -20,27 +21,36 @@ from langsmith import tracing_context
 from app.schemas.state import ClaimState
 from app.workflow.decide import decide
 from app.workflow.explain import explain_node
-from app.workflow.investigate import investigate_node
 
 log = logging.getLogger(__name__)
 
-# True while investigate is a placeholder. Remove it with the Stage 3 agent.
-LINKS_NOT_CHECKED = "Links between claims were not checked."
-
 Step = Callable[[ClaimState], dict[str, Any]]
+# Called once for each step, to build the trace of a run.
+Record = Callable[..., None]
 
 
-def build_pipeline(*, extract: Step, validate: Step, coverage: Step) -> CompiledStateGraph:
+def _nowhere(node: str, **details: Any) -> None:
+    pass
+
+
+def build_pipeline(
+    *,
+    extract: Step,
+    validate: Step,
+    coverage: Step,
+    investigate: Step,
+    record: Record = _nowhere,
+) -> CompiledStateGraph:
     """Join the steps. Each takes the state and returns the parts it changed."""
     # LangGraph will not let a node share a name with a part of the state, so the
     # coverage node is called check_coverage.
     nodes = {
-        "extract": _guarded("extract", extract, {"extracted": None}),
-        "validate": _guarded("validate", validate, {}),
-        "check_coverage": _guarded("coverage", coverage, {"coverage": None}),
-        "investigate": _guarded("investigate", investigate_node, {"fraud": None}),
-        "decide": _decide,
-        "explain": _explain,
+        "extract": _guarded("extract", extract, {"extracted": None}, record),
+        "validate": _guarded("validate", validate, {}, record),
+        "check_coverage": _guarded("coverage", coverage, {"coverage": None}, record),
+        "investigate": _guarded("investigate", investigate, {"fraud": None}, record),
+        "decide": _timed("decide", _decide, record),
+        "explain": _timed("explain", _explain, record),
     }
     graph = StateGraph(ClaimState)
     previous = START
@@ -69,11 +79,27 @@ def run_claim(pipeline: CompiledStateGraph, *, claim_id: str, run_id: str) -> Cl
         return pipeline.invoke(state)
 
 
-def _guarded(name: str, step: Step, when_failed: dict[str, None]) -> Step:
+def _since(started: float) -> int:
+    return int((time.perf_counter() - started) * 1000)
+
+
+def _timed(name: str, step: Step, record: Record) -> Step:
+    def run(state: ClaimState) -> dict[str, Any]:
+        started = time.perf_counter()
+        update = step(state)
+        record(name, latency_ms=_since(started))
+        return update
+
+    return run
+
+
+def _guarded(name: str, step: Step, when_failed: dict[str, None], record: Record) -> Step:
     """Run a step so that it can add problems but never remove or crash on one."""
 
     def run(state: ClaimState) -> dict[str, Any]:
         earlier = list(state["problems"])
+        started = time.perf_counter()
+        failure = None
         try:
             update = step(state) or {}
             problems = [*earlier, *update.get("problems", [])]
@@ -90,8 +116,13 @@ def _guarded(name: str, step: Step, when_failed: dict[str, None]) -> Step:
                 where,
             )
             update = when_failed
+            failure = type(error).__name__
             problems = [*earlier, f"The {name} step failed."]
-        return {**update, "problems": list(dict.fromkeys(problems))}
+        problems = list(dict.fromkeys(problems))
+        added = [problem for problem in problems if problem not in earlier]
+        output = {"problems": added} if added else None
+        record(name, output=output, error=failure, latency_ms=_since(started))
+        return {**update, "problems": problems}
 
     return run
 
@@ -102,6 +133,4 @@ def _decide(state: ClaimState) -> dict[str, Any]:
 
 
 def _explain(state: ClaimState) -> dict[str, Any]:
-    decision = explain_node(state)["decision"]
-    reasons = [*decision.reasons, LINKS_NOT_CHECKED]
-    return {"decision": decision.model_copy(update={"reasons": reasons})}
+    return {"decision": explain_node(state)["decision"]}

@@ -18,6 +18,9 @@ from sqlalchemy.orm import Session
 from app.api.auth import require_bearer_token
 from app.db.models import Claim, Run, RunStep
 from app.db.session import SessionLocal, get_db
+from app.graph.client import get_driver
+from app.harness.llm import CountingGeminiClient
+from app.harness.trace import Tracer
 from app.retrieval.embeddings import GeminiEmbedder
 from app.schemas.models import Recommendation
 from app.workflow.adapters import (
@@ -27,7 +30,7 @@ from app.workflow.adapters import (
 )
 from app.workflow.coverage import coverage_node
 from app.workflow.extract import extract_node
-from app.workflow.llm import GeminiJSONClient
+from app.workflow.investigate import make_investigate_node
 from app.workflow.pipeline import Step, build_pipeline, run_claim
 from app.workflow.validate import validate_node
 
@@ -43,6 +46,8 @@ class PipelineSteps:
     extract: Step
     validate: Step
     coverage: Step
+    investigate: Step
+    tracer: Tracer | None = None
 
 
 SessionFactory = Callable[[], Session]
@@ -80,10 +85,13 @@ MODEL_SETTINGS = ("GEMINI_API_KEY", "GEMINI_MODEL", "GEMINI_EMBEDDING_MODEL")
 
 
 def build_steps(db: Session) -> PipelineSteps:
-    """The real extract, validate and coverage steps, reading through one session."""
-    llm = GeminiJSONClient()
+    """The real steps, reading through one session and writing one trace."""
+    llm = CountingGeminiClient()
     embedder = GeminiEmbedder()
+    tracer = Tracer(llm.used)
     return PipelineSteps(
+        tracer=tracer,
+        investigate=make_investigate_node(db, get_driver(), llm, tracer.add),
         extract=partial(extract_node, chunk_loader=make_db_chunk_loader(db), llm=llm),
         validate=validate_node,
         coverage=partial(
@@ -144,6 +152,11 @@ def _current_git_sha() -> str | None:
     return raw[:64] or None
 
 
+def _save_trace(db: Session, run_id: uuid.UUID, tracer: Tracer | None) -> None:
+    for step in tracer.steps if tracer else []:
+        db.add(RunStep(run_id=run_id, **step))
+
+
 def _execute_run(
     run_id: uuid.UUID,
     claim_id: str,
@@ -153,12 +166,16 @@ def _execute_run(
     """Execute one claim run in its own DB session with tracing disabled."""
     db = session_factory()
     started = time.perf_counter()
+    tracer = None
     try:
         steps = step_factory(db)
+        tracer = steps.tracer
         pipeline = build_pipeline(
             extract=steps.extract,
             validate=steps.validate,
             coverage=steps.coverage,
+            investigate=steps.investigate,
+            **({"record": tracer.add} if tracer else {}),
         )
         final_state = run_claim(pipeline, claim_id=claim_id, run_id=str(run_id))
         latency_ms = max(0, int((time.perf_counter() - started) * 1000))
@@ -169,6 +186,7 @@ def _execute_run(
             logger.error("Run %s disappeared before saving decision", run_id)
             return
 
+        _save_trace(db, run_id, tracer)
         if decision is None:
             run.status = "failed"
             run.finished_at = datetime.now(UTC)
@@ -212,6 +230,7 @@ def _execute_run(
             if run is not None:
                 run.status = "failed"
                 run.finished_at = datetime.now(UTC)
+                _save_trace(db, run_id, tracer)
                 db.add(
                     RunStep(
                         run_id=run_id,

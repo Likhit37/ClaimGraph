@@ -20,9 +20,9 @@ from app.schemas.models import (
     ClaimFacts,
     CoverageResult,
     CoverageStatus,
+    FraudReport,
     Sourced,
 )
-from app.workflow.pipeline import LINKS_NOT_CHECKED
 
 AUTH_HEADER = {"Authorization": "Bearer test-run-token"}
 
@@ -106,6 +106,7 @@ def _approved_steps(_db: Any) -> runs_api.PipelineSteps:
                 citations=[Citation(file="policy.pdf", page=3)],
             )
         },
+        investigate=lambda _state: {"fraud": FraudReport()},
     )
 
 
@@ -216,7 +217,6 @@ def test_start_run_executes_in_fresh_session_and_get_run_matches_spec(
     assert body["payable"] == 37000.0
     assert body["coverage"] == "covered"
     assert body["flags"] == []
-    assert LINKS_NOT_CHECKED in body["reasons"]
     assert any(c == {"file": "policy.pdf", "page": 3} for c in body["citations"])
     assert body["finished_at"] is not None
 
@@ -232,6 +232,7 @@ def test_step_failure_routes_to_awaiting_review_without_leaking_text(
             extract=_failing_extract,
             validate=lambda _state: {"problems": []},
             coverage=lambda _state: {"coverage": None},
+            investigate=lambda _state: {"fraud": FraudReport()},
         )
 
     api_main.app.dependency_overrides[runs_api.get_step_factory] = lambda: _steps
@@ -244,7 +245,6 @@ def test_step_failure_routes_to_awaiting_review_without_leaking_text(
     assert body["status"] == "awaiting_review"
     assert body["recommendation"] == "review"
     assert "The extract step failed." in body["reasons"]
-    assert LINKS_NOT_CHECKED in body["reasons"]
     assert "secret-claim-text" not in str(body)
 
 

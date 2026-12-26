@@ -115,7 +115,8 @@ def assess(client, headers: dict, case: dict, description: str, policy_id: str) 
         "latency_s": round(seconds, 1),
         "tokens_in": sum(s.tokens_in or 0 for s in steps),
         "tokens_out": sum(s.tokens_out or 0 for s in steps),
-        "tools": [s.tool for s in steps if s.tool],
+        "tools": [s.tool for s in steps if s.tool and not s.error],
+        "model_calls": 2 + sum(1 for s in steps if s.tool),
     }
 
 
@@ -152,8 +153,7 @@ def main() -> None:
                 results.append(item)
                 print(item["claim_id"], item["expected"]["recommendation"], "->",
                       item["got"]["recommendation"], flush=True)
-                requests = max(2, len(item["tools"]) + 2)
-                time.sleep(max(0.0, requests * SECONDS_PER_REQUEST - item["latency_s"]))
+                time.sleep(max(0.0, item["model_calls"] * SECONDS_PER_REQUEST - item["latency_s"]))
 
     REPORTS.mkdir(exist_ok=True)
     earlier = sorted(REPORTS.glob("*.json"))
