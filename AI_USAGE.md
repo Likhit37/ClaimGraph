@@ -148,6 +148,12 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **We decided:** pass the unmerged steps in, and say on every decision that links were not checked
 - **Mistakes and how they were caught:** none found
 
+## 2026-12-26 · Likhit · Re-reviews of pull requests 39 and 44
+- **Tool:** Claude Code, with one AI reviewer for each pull request
+- **AI did:** ran the tests and attack tests, ran real servers with a fake embedding service, tried both merges
+- **We decided:** notes only, no comments on GitHub
+- **Mistakes and how they were caught:** a reviewer expected a failing test to break `main` on GitHub too; its log showed it passes on Linux and fails only on Windows
+
 ## 2026-12-26 · Abhinav · DB & search hardening (`fix/db-and-search-hardening`)
 - **Tool:** Gemini (Antigravity)
 - **AI did:** branched off `origin/main` (`cf213ec`); set `hide_parameters=True` in `app/db/session.py` so PII never leaks into SQLAlchemy error logs; added `_sanitize_fts_query` in `app/retrieval/search.py` to strip NUL/lone surrogates, drop >128-byte tokens, and cap full-text queries at `MAX_FTS_QUERY_CHARS = 2_000` (defect D9); added unit tests in `tests/test_search.py`
