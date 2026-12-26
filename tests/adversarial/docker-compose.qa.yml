@@ -1,0 +1,13 @@
+# Test databases only. Use together with the main file and a separate project name,
+# so the volumes are claimgraph-qa_* and your own claimgraph_* volumes are never used:
+#
+#   docker compose -p claimgraph-qa --env-file <your-qa.env> \
+#     -f docker-compose.yml -f tests/adversarial/docker-compose.qa.yml up -d --wait postgres
+services:
+  postgres:
+    ports: !override
+      - "127.0.0.1:55432:5432"
+  neo4j:
+    ports: !override
+      - "127.0.0.1:57474:7474"
+      - "127.0.0.1:57687:7687"
