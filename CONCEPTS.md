@@ -75,7 +75,7 @@ Following lines like these is awkward in tables and natural in a graph. That is 
 ## 6. Workflow and agents
 **Workflow:** steps in a fixed order, like a factory line.
 
-**LangGraph:** a Python kit for building that line (`app/workflow/`). Each step is a **node**. The **state** is the case folder passed from step to step.
+**LangGraph:** a Python kit for building that line (`app/workflow/`). Each step is a **node**. The **state** is the case folder passed from step to step. Installed (`docs/decisions/2026-12-26-langgraph.md`); the steps are not joined yet.
 
 **Agent:** an LLM that chooses its own next action. Only our investigation step works this way, like a detective deciding what to check next.
 
