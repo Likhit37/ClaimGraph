@@ -83,14 +83,14 @@ def _sanitize_text(text: str) -> str:
     return cleaned.encode("utf-8", "replace").decode("utf-8")
 
 
-async def _parse_and_store_pdf(
+def _parse_and_store_pdf(
     db: Session,
     upload: UploadFile,
     *,
     policy_id: str | None = None,
     claim_id: str | None = None,
 ) -> DocumentSummary:
-    pdf_bytes = await upload.read()
+    pdf_bytes = upload.file.read()
     filename = upload.filename or "document.pdf"
     if len(pdf_bytes) > MAX_PDF_BYTES:
         raise HTTPException(
@@ -202,7 +202,7 @@ def create_claimant(
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(require_bearer_token)],
 )
-async def create_policy(
+def create_policy(
     id: Annotated[str, Form()],
     holder_id: Annotated[str, Form()],
     vehicle_reg: Annotated[str, Form()],
@@ -225,7 +225,7 @@ async def create_policy(
     db.add(policy)
     try:
         db.flush()
-        doc_summary = await _parse_and_store_pdf(db, file, policy_id=policy.id)
+        doc_summary = _parse_and_store_pdf(db, file, policy_id=policy.id)
         db.commit()
     except HTTPException:
         db.rollback()
@@ -255,7 +255,7 @@ async def create_policy(
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(require_bearer_token)],
 )
-async def create_claim(
+def create_claim(
     id: Annotated[str, Form()],
     policy_id: Annotated[str, Form()],
     claimant_id: Annotated[str, Form()],
@@ -282,7 +282,7 @@ async def create_claim(
         doc_summaries: list[DocumentSummary] = []
         for upload in files:
             doc_summaries.append(
-                await _parse_and_store_pdf(db, upload, claim_id=claim.id)
+                _parse_and_store_pdf(db, upload, claim_id=claim.id)
             )
         db.commit()
     except HTTPException:
