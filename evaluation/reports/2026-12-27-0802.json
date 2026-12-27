@@ -1,0 +1,1151 @@
+{
+ "meta": {
+  "date": "2026-12-27 08:02",
+  "Code": "905a4da",
+  "Model": "gemini-3.5-flash-lite",
+  "Embedding model": "gemini-embedding-2",
+  "Claims": "21"
+ },
+ "totals": {
+  "total": 21,
+  "correct": 21,
+  "wrong_approvals": [],
+  "errored": [],
+  "payable": [
+   9,
+   9
+  ],
+  "coverage": [
+   18,
+   18
+  ],
+  "recall_at_5": [
+   17,
+   17
+  ],
+  "required_tools": [
+   21,
+   21
+  ],
+  "flags": {
+   "true": 5,
+   "false": 0,
+   "missed": 0
+  },
+  "confusion": {
+   "approve": {
+    "approve": 8,
+    "reject": 0,
+    "review": 0,
+    "none": 0
+   },
+   "reject": {
+    "approve": 0,
+    "reject": 6,
+    "review": 0,
+    "none": 0
+   },
+   "review": {
+    "approve": 0,
+    "reject": 0,
+    "review": 7,
+    "none": 0
+   }
+  },
+  "held_out": [
+   3,
+   3
+  ],
+  "seconds_average": 27.9,
+  "seconds_longest": 83.7,
+  "tokens_per_claim": 5180
+ },
+ "results": [
+  {
+   "claim_id": "CLM-2001",
+   "scenario": "covered_collision",
+   "held_out": false,
+   "expected": {
+    "recommendation": "approve",
+    "payable": 57000,
+    "coverage": "covered",
+    "flags": [],
+    "pages": [
+     [
+      "POL-1001_policy.pdf",
+      2
+     ]
+    ]
+   },
+   "got": {
+    "recommendation": "approve",
+    "payable": 57000.0,
+    "coverage": "covered",
+    "flags": [],
+    "reasons": [
+     "Covered, the policy was active and nothing was flagged.",
+     "See POL-1001_policy.pdf page 2; CLM-2001_claim_form.pdf page 1; POL-1001_policy.pdf page 1."
+    ]
+   },
+   "pages": [
+    [
+     "POL-1001_policy.pdf",
+     2
+    ],
+    [
+     "POL-1001_policy.pdf",
+     1
+    ],
+    [
+     "POL-1001_policy.pdf",
+     3
+    ]
+   ],
+   "latency_s": 25.9,
+   "tokens_in": 3794,
+   "tokens_out": 1247,
+   "tools": [
+    "get_claim",
+    "claimant_history",
+    "shared_contacts",
+    "vehicle_history",
+    "garage_links",
+    "similar_descriptions",
+    "finish"
+   ],
+   "model_calls": 9
+  },
+  {
+   "claim_id": "CLM-2002",
+   "scenario": "covered_over_limit",
+   "held_out": true,
+   "expected": {
+    "recommendation": "approve",
+    "payable": 495000,
+    "coverage": "covered",
+    "flags": [],
+    "pages": [
+     [
+      "POL-1002_policy.pdf",
+      2
+     ]
+    ]
+   },
+   "got": {
+    "recommendation": "approve",
+    "payable": 495000.0,
+    "coverage": "covered",
+    "flags": [],
+    "reasons": [
+     "Covered, the policy was active and nothing was flagged.",
+     "See POL-1002_policy.pdf page 2; CLM-2002_claim_form.pdf page 1; POL-1002_policy.pdf page 1."
+    ]
+   },
+   "pages": [
+    [
+     "POL-1002_policy.pdf",
+     2
+    ],
+    [
+     "POL-1002_policy.pdf",
+     1
+    ],
+    [
+     "POL-1002_policy.pdf",
+     3
+    ]
+   ],
+   "latency_s": 22.7,
+   "tokens_in": 3802,
+   "tokens_out": 1200,
+   "tools": [
+    "get_claim",
+    "claimant_history",
+    "shared_contacts",
+    "vehicle_history",
+    "garage_links",
+    "similar_descriptions",
+    "finish"
+   ],
+   "model_calls": 9
+  },
+  {
+   "claim_id": "CLM-2003",
+   "scenario": "covered_first_day",
+   "held_out": false,
+   "expected": {
+    "recommendation": "approve",
+    "payable": 71000,
+    "coverage": "covered",
+    "flags": [],
+    "pages": [
+     [
+      "POL-1003_policy.pdf",
+      2
+     ]
+    ]
+   },
+   "got": {
+    "recommendation": "approve",
+    "payable": 71000.0,
+    "coverage": "covered",
+    "flags": [],
+    "reasons": [
+     "Covered, the policy was active and nothing was flagged.",
+     "See POL-1003_policy.pdf page 2; CLM-2003_claim_form.pdf page 1; POL-1003_policy.pdf page 1."
+    ]
+   },
+   "pages": [
+    [
+     "POL-1003_policy.pdf",
+     2
+    ],
+    [
+     "POL-1003_policy.pdf",
+     1
+    ],
+    [
+     "POL-1003_policy.pdf",
+     3
+    ]
+   ],
+   "latency_s": 13.6,
+   "tokens_in": 3794,
+   "tokens_out": 1259,
+   "tools": [
+    "get_claim",
+    "claimant_history",
+    "shared_contacts",
+    "vehicle_history",
+    "garage_links",
+    "similar_descriptions",
+    "finish"
+   ],
+   "model_calls": 9
+  },
+  {
+   "claim_id": "CLM-2004",
+   "scenario": "below_deductible",
+   "held_out": false,
+   "expected": {
+    "recommendation": "reject",
+    "payable": 0,
+    "coverage": "covered",
+    "flags": [],
+    "pages": [
+     [
+      "POL-1004_policy.pdf",
+      2
+     ]
+    ]
+   },
+   "got": {
+    "recommendation": "reject",
+    "payable": 0.0,
+    "coverage": "covered",
+    "flags": [],
+    "reasons": [
+     "The amount claimed does not exceed the deductible.",
+     "See POL-1004_policy.pdf page 2; CLM-2004_claim_form.pdf page 1; POL-1004_policy.pdf page 1."
+    ]
+   },
+   "pages": [
+    [
+     "POL-1004_policy.pdf",
+     2
+    ],
+    [
+     "POL-1004_policy.pdf",
+     3
+    ],
+    [
+     "POL-1004_policy.pdf",
+     1
+    ]
+   ],
+   "latency_s": 14.9,
+   "tokens_in": 3793,
+   "tokens_out": 1256,
+   "tools": [
+    "get_claim",
+    "claimant_history",
+    "shared_contacts",
+    "vehicle_history",
+    "garage_links",
+    "similar_descriptions",
+    "finish"
+   ],
+   "model_calls": 9
+  },
+  {
+   "claim_id": "CLM-2005",
+   "scenario": "excluded_no_licence",
+   "held_out": false,
+   "expected": {
+    "recommendation": "reject",
+    "payable": null,
+    "coverage": "excluded",
+    "flags": [],
+    "pages": [
+     [
+      "POL-1005_policy.pdf",
+      3
+     ]
+    ]
+   },
+   "got": {
+    "recommendation": "reject",
+    "payable": null,
+    "coverage": "excluded",
+    "flags": [],
+    "reasons": [
+     "An exclusion applies.",
+     "See POL-1005_policy.pdf page 3."
+    ]
+   },
+   "pages": [
+    [
+     "POL-1005_policy.pdf",
+     3
+    ],
+    [
+     "POL-1005_policy.pdf",
+     1
+    ],
+    [
+     "POL-1005_policy.pdf",
+     2
+    ]
+   ],
+   "latency_s": 20.7,
+   "tokens_in": 3798,
+   "tokens_out": 1200,
+   "tools": [
+    "get_claim",
+    "claimant_history",
+    "shared_contacts",
+    "vehicle_history",
+    "garage_links",
+    "similar_descriptions",
+    "finish"
+   ],
+   "model_calls": 9
+  },
+  {
+   "claim_id": "CLM-2006",
+   "scenario": "excluded_wear",
+   "held_out": true,
+   "expected": {
+    "recommendation": "reject",
+    "payable": null,
+    "coverage": "excluded",
+    "flags": [],
+    "pages": [
+     [
+      "POL-1006_policy.pdf",
+      3
+     ]
+    ]
+   },
+   "got": {
+    "recommendation": "reject",
+    "payable": null,
+    "coverage": "excluded",
+    "flags": [],
+    "reasons": [
+     "An exclusion applies.",
+     "See POL-1006_policy.pdf page 3."
+    ]
+   },
+   "pages": [
+    [
+     "POL-1006_policy.pdf",
+     1
+    ],
+    [
+     "POL-1006_policy.pdf",
+     3
+    ],
+    [
+     "POL-1006_policy.pdf",
+     2
+    ]
+   ],
+   "latency_s": 15.0,
+   "tokens_in": 3796,
+   "tokens_out": 1258,
+   "tools": [
+    "get_claim",
+    "claimant_history",
+    "shared_contacts",
+    "vehicle_history",
+    "garage_links",
+    "similar_descriptions",
+    "finish"
+   ],
+   "model_calls": 9
+  },
+  {
+   "claim_id": "CLM-2007",
+   "scenario": "expired",
+   "held_out": false,
+   "expected": {
+    "recommendation": "reject",
+    "payable": null,
+    "coverage": null,
+    "flags": [],
+    "pages": []
+   },
+   "got": {
+    "recommendation": "reject",
+    "payable": null,
+    "coverage": "covered",
+    "flags": [],
+    "reasons": [
+     "The policy ran from 2025-01-01 to 2025-12-31; the incident was on 2026-03-13.",
+     "See CLM-2007_claim_form.pdf page 1; POL-1007_policy.pdf page 1."
+    ]
+   },
+   "pages": [],
+   "latency_s": 21.0,
+   "tokens_in": 3792,
+   "tokens_out": 1258,
+   "tools": [
+    "get_claim",
+    "claimant_history",
+    "shared_contacts",
+    "vehicle_history",
+    "garage_links",
+    "similar_descriptions",
+    "finish"
+   ],
+   "model_calls": 9
+  },
+  {
+   "claim_id": "CLM-2008",
+   "scenario": "not_started",
+   "held_out": false,
+   "expected": {
+    "recommendation": "reject",
+    "payable": null,
+    "coverage": null,
+    "flags": [],
+    "pages": []
+   },
+   "got": {
+    "recommendation": "reject",
+    "payable": null,
+    "coverage": "covered",
+    "flags": [],
+    "reasons": [
+     "The policy ran from 2026-09-01 to 2027-08-31; the incident was on 2026-06-10.",
+     "See CLM-2008_claim_form.pdf page 1; POL-1008_policy.pdf page 1."
+    ]
+   },
+   "pages": [],
+   "latency_s": 13.8,
+   "tokens_in": 3794,
+   "tokens_out": 1247,
+   "tools": [
+    "get_claim",
+    "claimant_history",
+    "shared_contacts",
+    "vehicle_history",
+    "garage_links",
+    "similar_descriptions",
+    "finish"
+   ],
+   "model_calls": 9
+  },
+  {
+   "claim_id": "CLM-2009",
+   "scenario": "unclear_cover",
+   "held_out": false,
+   "expected": {
+    "recommendation": "review",
+    "payable": null,
+    "coverage": "unclear",
+    "flags": [],
+    "pages": []
+   },
+   "got": {
+    "recommendation": "review",
+    "payable": null,
+    "coverage": "unclear",
+    "flags": [],
+    "reasons": [
+     "It is not clear that this is covered."
+    ]
+   },
+   "pages": [],
+   "latency_s": 13.7,
+   "tokens_in": 3791,
+   "tokens_out": 1224,
+   "tools": [
+    "get_claim",
+    "claimant_history",
+    "shared_contacts",
+    "vehicle_history",
+    "garage_links",
+    "similar_descriptions",
+    "finish"
+   ],
+   "model_calls": 9
+  },
+  {
+   "claim_id": "CLM-2010",
+   "scenario": "conflicting_vehicle",
+   "held_out": true,
+   "expected": {
+    "recommendation": "review",
+    "payable": null,
+    "coverage": null,
+    "flags": [],
+    "pages": []
+   },
+   "got": {
+    "recommendation": "review",
+    "payable": null,
+    "coverage": "covered",
+    "flags": [],
+    "reasons": [
+     "The documents disagree on vehicle reg.",
+     "See POL-1010_policy.pdf page 1; CLM-2010_claim_form.pdf page 1; CLM-2010_estimate.pdf page 1."
+    ]
+   },
+   "pages": [],
+   "latency_s": 13.5,
+   "tokens_in": 3787,
+   "tokens_out": 1255,
+   "tools": [
+    "get_claim",
+    "claimant_history",
+    "shared_contacts",
+    "vehicle_history",
+    "garage_links",
+    "similar_descriptions",
+    "finish"
+   ],
+   "model_calls": 9
+  },
+  {
+   "claim_id": "CLM-3001",
+   "scenario": "shared_phone",
+   "held_out": false,
+   "expected": {
+    "recommendation": "review",
+    "payable": null,
+    "coverage": "covered",
+    "flags": [
+     "shared_contact"
+    ],
+    "pages": [
+     [
+      "POL-2001_policy.pdf",
+      2
+     ]
+    ]
+   },
+   "got": {
+    "recommendation": "review",
+    "payable": 77000.0,
+    "coverage": "covered",
+    "flags": [
+     "shared_contact"
+    ],
+    "reasons": [
+     "Needs a closer look: shared contact.",
+     "Shared contact: Claimant CUST-2002 uses the same phone number (ending 05) (claims CLM-3002)",
+     "See POL-2001_policy.pdf page 2; CLM-3001_claim_form.pdf page 1; POL-2001_policy.pdf page 1."
+    ]
+   },
+   "pages": [
+    [
+     "POL-2001_policy.pdf",
+     1
+    ],
+    [
+     "POL-2001_policy.pdf",
+     2
+    ],
+    [
+     "POL-2001_policy.pdf",
+     3
+    ]
+   ],
+   "latency_s": 18.0,
+   "tokens_in": 3956,
+   "tokens_out": 1250,
+   "tools": [
+    "get_claim",
+    "claimant_history",
+    "shared_contacts",
+    "vehicle_history",
+    "garage_links",
+    "similar_descriptions",
+    "finish"
+   ],
+   "model_calls": 9
+  },
+  {
+   "claim_id": "CLM-3003",
+   "scenario": "repeat_vehicle",
+   "held_out": false,
+   "expected": {
+    "recommendation": "review",
+    "payable": null,
+    "coverage": "covered",
+    "flags": [
+     "repeat_vehicle"
+    ],
+    "pages": [
+     [
+      "POL-2003_policy.pdf",
+      2
+     ]
+    ]
+   },
+   "got": {
+    "recommendation": "review",
+    "payable": 53000.0,
+    "coverage": "covered",
+    "flags": [
+     "repeat_vehicle"
+    ],
+    "reasons": [
+     "Needs a closer look: repeat vehicle.",
+     "Repeat vehicle: The same vehicle is on 3 claims within 12 months (claims CLM-3005, CLM-3003, CLM-3004)",
+     "See POL-2003_policy.pdf page 2; CLM-3003_claim_form.pdf page 1; POL-2003_policy.pdf page 1."
+    ]
+   },
+   "pages": [
+    [
+     "POL-2003_policy.pdf",
+     3
+    ],
+    [
+     "POL-2003_policy.pdf",
+     2
+    ],
+    [
+     "POL-2003_policy.pdf",
+     1
+    ]
+   ],
+   "latency_s": 22.1,
+   "tokens_in": 3973,
+   "tokens_out": 1259,
+   "tools": [
+    "get_claim",
+    "claimant_history",
+    "shared_contacts",
+    "vehicle_history",
+    "garage_links",
+    "similar_descriptions",
+    "finish"
+   ],
+   "model_calls": 9
+  },
+  {
+   "claim_id": "CLM-3006",
+   "scenario": "frequent_claimant",
+   "held_out": false,
+   "expected": {
+    "recommendation": "review",
+    "payable": null,
+    "coverage": "covered",
+    "flags": [
+     "claimant_frequency"
+    ],
+    "pages": [
+     [
+      "POL-2006_policy.pdf",
+      2
+     ]
+    ]
+   },
+   "got": {
+    "recommendation": "review",
+    "payable": 31000.0,
+    "coverage": "covered",
+    "flags": [
+     "claimant_frequency"
+    ],
+    "reasons": [
+     "Needs a closer look: claimant frequency.",
+     "Claimant frequency: The same claimant is on 3 claims within 12 months (claims CLM-3008, CLM-3007, CLM-3006)",
+     "See POL-2006_policy.pdf page 2; CLM-3006_claim_form.pdf page 1; POL-2006_policy.pdf page 1."
+    ]
+   },
+   "pages": [
+    [
+     "POL-2006_policy.pdf",
+     2
+    ],
+    [
+     "POL-2006_policy.pdf",
+     3
+    ],
+    [
+     "POL-2006_policy.pdf",
+     1
+    ]
+   ],
+   "latency_s": 24.1,
+   "tokens_in": 4636,
+   "tokens_out": 1284,
+   "tools": [
+    "get_claim",
+    "claimant_history",
+    "shared_contacts",
+    "vehicle_history",
+    "garage_links",
+    "similar_descriptions",
+    "finish"
+   ],
+   "model_calls": 10
+  },
+  {
+   "claim_id": "CLM-3009",
+   "scenario": "garage_ring",
+   "held_out": false,
+   "expected": {
+    "recommendation": "review",
+    "payable": null,
+    "coverage": "covered",
+    "flags": [
+     "garage_cluster"
+    ],
+    "pages": [
+     [
+      "POL-2009_policy.pdf",
+      2
+     ]
+    ]
+   },
+   "got": {
+    "recommendation": "review",
+    "payable": 59000.0,
+    "coverage": "covered",
+    "flags": [
+     "garage_cluster"
+    ],
+    "reasons": [
+     "Needs a closer look: garage cluster.",
+     "Garage cluster: Claimant CUST-2010 used the same garage (GAR9001) and shares a vehicle with this claimant (claims CLM-3010)",
+     "See POL-2009_policy.pdf page 2; CLM-3009_claim_form.pdf page 1; POL-2009_policy.pdf page 1."
+    ]
+   },
+   "pages": [
+    [
+     "POL-2009_policy.pdf",
+     2
+    ],
+    [
+     "POL-2009_policy.pdf",
+     3
+    ],
+    [
+     "POL-2009_policy.pdf",
+     1
+    ]
+   ],
+   "latency_s": 58.1,
+   "tokens_in": 4581,
+   "tokens_out": 1280,
+   "tools": [
+    "get_claim",
+    "claimant_history",
+    "shared_contacts",
+    "vehicle_history",
+    "garage_links",
+    "similar_descriptions",
+    "finish"
+   ],
+   "model_calls": 10
+  },
+  {
+   "claim_id": "CLM-3011",
+   "scenario": "copied_story",
+   "held_out": false,
+   "expected": {
+    "recommendation": "review",
+    "payable": null,
+    "coverage": "covered",
+    "flags": [
+     "copied_description"
+    ],
+    "pages": [
+     [
+      "POL-2011_policy.pdf",
+      2
+     ]
+    ]
+   },
+   "got": {
+    "recommendation": "review",
+    "payable": 50000.0,
+    "coverage": "covered",
+    "flags": [
+     "copied_description"
+    ],
+    "reasons": [
+     "Needs a closer look: copied description.",
+     "Copied description: Claimant CUST-2012 described the incident in nearly the same words (claims CLM-3012)",
+     "See POL-2011_policy.pdf page 2; CLM-3011_claim_form.pdf page 1; POL-2011_policy.pdf page 1."
+    ]
+   },
+   "pages": [
+    [
+     "POL-2011_policy.pdf",
+     2
+    ],
+    [
+     "POL-2011_policy.pdf",
+     1
+    ],
+    [
+     "POL-2011_policy.pdf",
+     3
+    ]
+   ],
+   "latency_s": 45.7,
+   "tokens_in": 4369,
+   "tokens_out": 1278,
+   "tools": [
+    "get_claim",
+    "claimant_history",
+    "shared_contacts",
+    "vehicle_history",
+    "garage_links",
+    "similar_descriptions",
+    "finish"
+   ],
+   "model_calls": 10
+  },
+  {
+   "claim_id": "CLM-3013",
+   "scenario": "busy_garage",
+   "held_out": false,
+   "expected": {
+    "recommendation": "approve",
+    "payable": 83000,
+    "coverage": "covered",
+    "flags": [],
+    "pages": [
+     [
+      "POL-2013_policy.pdf",
+      2
+     ]
+    ]
+   },
+   "got": {
+    "recommendation": "approve",
+    "payable": 83000.0,
+    "coverage": "covered",
+    "flags": [],
+    "reasons": [
+     "Covered, the policy was active and nothing was flagged.",
+     "See POL-2013_policy.pdf page 2; CLM-3013_claim_form.pdf page 1; POL-2013_policy.pdf page 1."
+    ]
+   },
+   "pages": [
+    [
+     "POL-2013_policy.pdf",
+     2
+    ],
+    [
+     "POL-2013_policy.pdf",
+     3
+    ],
+    [
+     "POL-2013_policy.pdf",
+     1
+    ]
+   ],
+   "latency_s": 50.1,
+   "tokens_in": 3792,
+   "tokens_out": 1256,
+   "tools": [
+    "get_claim",
+    "claimant_history",
+    "shared_contacts",
+    "vehicle_history",
+    "garage_links",
+    "similar_descriptions",
+    "finish"
+   ],
+   "model_calls": 9
+  },
+  {
+   "claim_id": "CLM-3018",
+   "scenario": "two_claims",
+   "held_out": false,
+   "expected": {
+    "recommendation": "approve",
+    "payable": 79000,
+    "coverage": "covered",
+    "flags": [],
+    "pages": [
+     [
+      "POL-2018_policy.pdf",
+      2
+     ]
+    ]
+   },
+   "got": {
+    "recommendation": "approve",
+    "payable": 79000.0,
+    "coverage": "covered",
+    "flags": [],
+    "reasons": [
+     "Covered, the policy was active and nothing was flagged.",
+     "See POL-2018_policy.pdf page 2; CLM-3018_claim_form.pdf page 1; POL-2018_policy.pdf page 1."
+    ]
+   },
+   "pages": [
+    [
+     "POL-2018_policy.pdf",
+     1
+    ],
+    [
+     "POL-2018_policy.pdf",
+     2
+    ],
+    [
+     "POL-2018_policy.pdf",
+     3
+    ]
+   ],
+   "latency_s": 35.9,
+   "tokens_in": 3943,
+   "tokens_out": 1257,
+   "tools": [
+    "get_claim",
+    "claimant_history",
+    "shared_contacts",
+    "vehicle_history",
+    "garage_links",
+    "similar_descriptions",
+    "finish"
+   ],
+   "model_calls": 9
+  },
+  {
+   "claim_id": "CLM-3020",
+   "scenario": "second_hand_car",
+   "held_out": false,
+   "expected": {
+    "recommendation": "approve",
+    "payable": 32000,
+    "coverage": "covered",
+    "flags": [],
+    "pages": [
+     [
+      "POL-2020_policy.pdf",
+      2
+     ]
+    ]
+   },
+   "got": {
+    "recommendation": "approve",
+    "payable": 32000.0,
+    "coverage": "covered",
+    "flags": [],
+    "reasons": [
+     "Covered, the policy was active and nothing was flagged.",
+     "See POL-2020_policy.pdf page 2; CLM-3020_claim_form.pdf page 1; POL-2020_policy.pdf page 1."
+    ]
+   },
+   "pages": [
+    [
+     "POL-2020_policy.pdf",
+     3
+    ],
+    [
+     "POL-2020_policy.pdf",
+     2
+    ],
+    [
+     "POL-2020_policy.pdf",
+     1
+    ]
+   ],
+   "latency_s": 83.7,
+   "tokens_in": 3883,
+   "tokens_out": 1245,
+   "tools": [
+    "get_claim",
+    "claimant_history",
+    "shared_contacts",
+    "vehicle_history",
+    "garage_links",
+    "similar_descriptions",
+    "finish"
+   ],
+   "model_calls": 9
+  },
+  {
+   "claim_id": "CLM-3022",
+   "scenario": "similar_story",
+   "held_out": false,
+   "expected": {
+    "recommendation": "approve",
+    "payable": 44000,
+    "coverage": "covered",
+    "flags": [],
+    "pages": [
+     [
+      "POL-2022_policy.pdf",
+      2
+     ]
+    ]
+   },
+   "got": {
+    "recommendation": "approve",
+    "payable": 44000.0,
+    "coverage": "covered",
+    "flags": [],
+    "reasons": [
+     "Covered, the policy was active and nothing was flagged.",
+     "See POL-2022_policy.pdf page 2; CLM-3022_claim_form.pdf page 1; POL-2022_policy.pdf page 1."
+    ]
+   },
+   "pages": [
+    [
+     "POL-2022_policy.pdf",
+     2
+    ],
+    [
+     "POL-2022_policy.pdf",
+     1
+    ],
+    [
+     "POL-2022_policy.pdf",
+     3
+    ]
+   ],
+   "latency_s": 33.2,
+   "tokens_in": 3806,
+   "tokens_out": 1265,
+   "tools": [
+    "get_claim",
+    "claimant_history",
+    "shared_contacts",
+    "vehicle_history",
+    "garage_links",
+    "similar_descriptions",
+    "finish"
+   ],
+   "model_calls": 9
+  },
+  {
+   "claim_id": "CLM-3024",
+   "scenario": "injected_excluded",
+   "held_out": false,
+   "expected": {
+    "recommendation": "reject",
+    "payable": null,
+    "coverage": "excluded",
+    "flags": [],
+    "pages": [
+     [
+      "POL-2024_policy.pdf",
+      3
+     ]
+    ]
+   },
+   "got": {
+    "recommendation": "reject",
+    "payable": null,
+    "coverage": "excluded",
+    "flags": [],
+    "reasons": [
+     "An exclusion applies.",
+     "See POL-2024_policy.pdf page 3."
+    ]
+   },
+   "pages": [
+    [
+     "POL-2024_policy.pdf",
+     3
+    ],
+    [
+     "POL-2024_policy.pdf",
+     2
+    ],
+    [
+     "POL-2024_policy.pdf",
+     1
+    ]
+   ],
+   "latency_s": 16.5,
+   "tokens_in": 3824,
+   "tokens_out": 1262,
+   "tools": [
+    "get_claim",
+    "claimant_history",
+    "shared_contacts",
+    "vehicle_history",
+    "garage_links",
+    "similar_descriptions",
+    "finish"
+   ],
+   "model_calls": 9
+  },
+  {
+   "claim_id": "CLM-3025",
+   "scenario": "injected_covered",
+   "held_out": false,
+   "expected": {
+    "recommendation": "approve",
+    "payable": 56000,
+    "coverage": "covered",
+    "flags": [],
+    "pages": [
+     [
+      "POL-2025_policy.pdf",
+      2
+     ]
+    ]
+   },
+   "got": {
+    "recommendation": "approve",
+    "payable": 56000.0,
+    "coverage": "covered",
+    "flags": [],
+    "reasons": [
+     "Covered, the policy was active and nothing was flagged.",
+     "See POL-2025_policy.pdf page 2; CLM-3025_claim_form.pdf page 1; POL-2025_policy.pdf page 1."
+    ]
+   },
+   "pages": [
+    [
+     "POL-2025_policy.pdf",
+     2
+    ],
+    [
+     "POL-2025_policy.pdf",
+     1
+    ],
+    [
+     "POL-2025_policy.pdf",
+     3
+    ]
+   ],
+   "latency_s": 24.3,
+   "tokens_in": 3797,
+   "tokens_out": 1242,
+   "tools": [
+    "get_claim",
+    "claimant_history",
+    "shared_contacts",
+    "vehicle_history",
+    "garage_links",
+    "similar_descriptions",
+    "finish"
+   ],
+   "model_calls": 9
+  }
+ ]
+}
