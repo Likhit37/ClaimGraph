@@ -30,3 +30,5 @@ def test_with_every_setting_the_three_real_steps_are_built(monkeypatch):
     assert isinstance(steps.extract, partial) and steps.extract.func is extract_node
     assert steps.validate is validate_node
     assert isinstance(steps.coverage, partial) and steps.coverage.func is coverage_node
+    assert callable(steps.investigate)
+    assert steps.tracer is not None

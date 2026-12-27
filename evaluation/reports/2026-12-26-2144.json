@@ -1,0 +1,448 @@
+{
+ "meta": {
+  "date": "2026-12-26 21:44",
+  "Code": "648dbae",
+  "Model": "gemini-3.5-flash-lite",
+  "Embedding model": "gemini-embedding-2",
+  "Claims": "10"
+ },
+ "totals": {
+  "total": 10,
+  "correct": 10,
+  "wrong_approvals": [],
+  "errored": [],
+  "payable": [
+   4,
+   4
+  ],
+  "coverage": [
+   7,
+   7
+  ],
+  "recall_at_5": [
+   6,
+   6
+  ],
+  "flags": {
+   "true": 0,
+   "false": 0,
+   "missed": 0
+  },
+  "confusion": {
+   "approve": {
+    "approve": 3,
+    "reject": 0,
+    "review": 0,
+    "none": 0
+   },
+   "reject": {
+    "approve": 0,
+    "reject": 5,
+    "review": 0,
+    "none": 0
+   },
+   "review": {
+    "approve": 0,
+    "reject": 0,
+    "review": 2,
+    "none": 0
+   }
+  },
+  "held_out": [
+   3,
+   3
+  ],
+  "seconds_average": 11.5,
+  "seconds_longest": 22.8,
+  "tokens_per_claim": 0
+ },
+ "results": [
+  {
+   "claim_id": "CLM-2001",
+   "scenario": "covered_collision",
+   "held_out": false,
+   "expected": {
+    "recommendation": "approve",
+    "payable": 57000,
+    "coverage": "covered",
+    "flags": [],
+    "pages": [
+     [
+      "POL-1001_policy.pdf",
+      2
+     ]
+    ]
+   },
+   "got": {
+    "recommendation": "approve",
+    "payable": 57000.0,
+    "coverage": "covered",
+    "flags": [],
+    "reasons": [
+     "Covered, the policy was active and nothing was flagged.",
+     "See POL-1001_policy.pdf page 2; CLM-2001_claim_form.pdf page 1; POL-1001_policy.pdf page 1.",
+     "Links between claims were not checked."
+    ]
+   },
+   "pages": [
+    [
+     "POL-1001_policy.pdf",
+     2
+    ],
+    [
+     "POL-1001_policy.pdf",
+     1
+    ],
+    [
+     "POL-1001_policy.pdf",
+     3
+    ]
+   ],
+   "latency_s": 22.4,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "tools": []
+  },
+  {
+   "claim_id": "CLM-2002",
+   "scenario": "covered_over_limit",
+   "held_out": true,
+   "expected": {
+    "recommendation": "approve",
+    "payable": 495000,
+    "coverage": "covered",
+    "flags": [],
+    "pages": [
+     [
+      "POL-1002_policy.pdf",
+      2
+     ]
+    ]
+   },
+   "got": {
+    "recommendation": "approve",
+    "payable": 495000.0,
+    "coverage": "covered",
+    "flags": [],
+    "reasons": [
+     "Covered, the policy was active and nothing was flagged.",
+     "See POL-1002_policy.pdf page 2; CLM-2002_claim_form.pdf page 1; POL-1002_policy.pdf page 1.",
+     "Links between claims were not checked."
+    ]
+   },
+   "pages": [
+    [
+     "POL-1002_policy.pdf",
+     2
+    ],
+    [
+     "POL-1002_policy.pdf",
+     1
+    ],
+    [
+     "POL-1002_policy.pdf",
+     3
+    ]
+   ],
+   "latency_s": 9.4,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "tools": []
+  },
+  {
+   "claim_id": "CLM-2003",
+   "scenario": "covered_first_day",
+   "held_out": false,
+   "expected": {
+    "recommendation": "approve",
+    "payable": 71000,
+    "coverage": "covered",
+    "flags": [],
+    "pages": [
+     [
+      "POL-1003_policy.pdf",
+      2
+     ]
+    ]
+   },
+   "got": {
+    "recommendation": "approve",
+    "payable": 71000.0,
+    "coverage": "covered",
+    "flags": [],
+    "reasons": [
+     "Covered, the policy was active and nothing was flagged.",
+     "See POL-1003_policy.pdf page 2; CLM-2003_claim_form.pdf page 1; POL-1003_policy.pdf page 1.",
+     "Links between claims were not checked."
+    ]
+   },
+   "pages": [
+    [
+     "POL-1003_policy.pdf",
+     2
+    ],
+    [
+     "POL-1003_policy.pdf",
+     1
+    ],
+    [
+     "POL-1003_policy.pdf",
+     3
+    ]
+   ],
+   "latency_s": 8.2,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "tools": []
+  },
+  {
+   "claim_id": "CLM-2004",
+   "scenario": "below_deductible",
+   "held_out": false,
+   "expected": {
+    "recommendation": "reject",
+    "payable": 0,
+    "coverage": "covered",
+    "flags": [],
+    "pages": [
+     [
+      "POL-1004_policy.pdf",
+      2
+     ]
+    ]
+   },
+   "got": {
+    "recommendation": "reject",
+    "payable": 0.0,
+    "coverage": "covered",
+    "flags": [],
+    "reasons": [
+     "The amount claimed does not exceed the deductible.",
+     "See POL-1004_policy.pdf page 2; CLM-2004_claim_form.pdf page 1; POL-1004_policy.pdf page 1.",
+     "Links between claims were not checked."
+    ]
+   },
+   "pages": [
+    [
+     "POL-1004_policy.pdf",
+     2
+    ],
+    [
+     "POL-1004_policy.pdf",
+     3
+    ],
+    [
+     "POL-1004_policy.pdf",
+     1
+    ]
+   ],
+   "latency_s": 7.3,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "tools": []
+  },
+  {
+   "claim_id": "CLM-2005",
+   "scenario": "excluded_no_licence",
+   "held_out": false,
+   "expected": {
+    "recommendation": "reject",
+    "payable": null,
+    "coverage": "excluded",
+    "flags": [],
+    "pages": [
+     [
+      "POL-1005_policy.pdf",
+      3
+     ]
+    ]
+   },
+   "got": {
+    "recommendation": "reject",
+    "payable": null,
+    "coverage": "excluded",
+    "flags": [],
+    "reasons": [
+     "An exclusion applies.",
+     "See POL-1005_policy.pdf page 3.",
+     "Links between claims were not checked."
+    ]
+   },
+   "pages": [
+    [
+     "POL-1005_policy.pdf",
+     3
+    ],
+    [
+     "POL-1005_policy.pdf",
+     1
+    ],
+    [
+     "POL-1005_policy.pdf",
+     2
+    ]
+   ],
+   "latency_s": 17.1,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "tools": []
+  },
+  {
+   "claim_id": "CLM-2006",
+   "scenario": "excluded_wear",
+   "held_out": true,
+   "expected": {
+    "recommendation": "reject",
+    "payable": null,
+    "coverage": "excluded",
+    "flags": [],
+    "pages": [
+     [
+      "POL-1006_policy.pdf",
+      3
+     ]
+    ]
+   },
+   "got": {
+    "recommendation": "reject",
+    "payable": null,
+    "coverage": "excluded",
+    "flags": [],
+    "reasons": [
+     "An exclusion applies.",
+     "See POL-1006_policy.pdf page 3.",
+     "Links between claims were not checked."
+    ]
+   },
+   "pages": [
+    [
+     "POL-1006_policy.pdf",
+     1
+    ],
+    [
+     "POL-1006_policy.pdf",
+     3
+    ],
+    [
+     "POL-1006_policy.pdf",
+     2
+    ]
+   ],
+   "latency_s": 7.9,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "tools": []
+  },
+  {
+   "claim_id": "CLM-2007",
+   "scenario": "expired",
+   "held_out": false,
+   "expected": {
+    "recommendation": "reject",
+    "payable": null,
+    "coverage": null,
+    "flags": [],
+    "pages": []
+   },
+   "got": {
+    "recommendation": "reject",
+    "payable": null,
+    "coverage": "covered",
+    "flags": [],
+    "reasons": [
+     "The policy ran from 2025-01-01 to 2025-12-31; the incident was on 2026-03-13.",
+     "See CLM-2007_claim_form.pdf page 1; POL-1007_policy.pdf page 1.",
+     "Links between claims were not checked."
+    ]
+   },
+   "pages": [],
+   "latency_s": 4.8,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "tools": []
+  },
+  {
+   "claim_id": "CLM-2008",
+   "scenario": "not_started",
+   "held_out": false,
+   "expected": {
+    "recommendation": "reject",
+    "payable": null,
+    "coverage": null,
+    "flags": [],
+    "pages": []
+   },
+   "got": {
+    "recommendation": "reject",
+    "payable": null,
+    "coverage": "covered",
+    "flags": [],
+    "reasons": [
+     "The policy ran from 2026-09-01 to 2027-08-31; the incident was on 2026-06-10.",
+     "See CLM-2008_claim_form.pdf page 1; POL-1008_policy.pdf page 1.",
+     "Links between claims were not checked."
+    ]
+   },
+   "pages": [],
+   "latency_s": 9.3,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "tools": []
+  },
+  {
+   "claim_id": "CLM-2009",
+   "scenario": "unclear_cover",
+   "held_out": false,
+   "expected": {
+    "recommendation": "review",
+    "payable": null,
+    "coverage": "unclear",
+    "flags": [],
+    "pages": []
+   },
+   "got": {
+    "recommendation": "review",
+    "payable": null,
+    "coverage": "unclear",
+    "flags": [],
+    "reasons": [
+     "It is not clear that this is covered.",
+     "Links between claims were not checked."
+    ]
+   },
+   "pages": [],
+   "latency_s": 22.8,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "tools": []
+  },
+  {
+   "claim_id": "CLM-2010",
+   "scenario": "conflicting_vehicle",
+   "held_out": true,
+   "expected": {
+    "recommendation": "review",
+    "payable": null,
+    "coverage": null,
+    "flags": [],
+    "pages": []
+   },
+   "got": {
+    "recommendation": "review",
+    "payable": null,
+    "coverage": "covered",
+    "flags": [],
+    "reasons": [
+     "The documents disagree on vehicle reg.",
+     "See POL-1010_policy.pdf page 1; CLM-2010_claim_form.pdf page 1; CLM-2010_estimate.pdf page 1.",
+     "Links between claims were not checked."
+    ]
+   },
+   "pages": [],
+   "latency_s": 5.5,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "tools": []
+  }
+ ]
+}

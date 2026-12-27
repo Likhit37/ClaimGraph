@@ -1,13 +1,35 @@
-"""The investigate step. For now a placeholder that checks nothing.
+"""The investigate step: refresh the graph, then let the agent search it."""
 
-Stage 3 replaces it with the agent that searches the graph. Until then every
-claim comes out with no flags, which means "not checked", not "clean".
-"""
+from collections.abc import Callable
+from typing import Any
 
-from app.schemas.models import FraudReport
+from neo4j import Driver
+from sqlalchemy.orm import Session
+
+from app.graph.load import sync
+from app.harness.llm import CountingGeminiClient
+from app.harness.loop import NOT_CHECKED, investigate
+from app.harness.tools import graph_tools
 from app.schemas.state import ClaimState
 
 
-def investigate_node(state: ClaimState) -> dict[str, FraudReport]:
-    """LangGraph investigate node. An empty report lets the decision rules run."""
-    return {"fraud": FraudReport()}
+def make_investigate_node(
+    db: Session,
+    driver: Driver | None,
+    llm: CountingGeminiClient,
+    record: Callable[..., None],
+) -> Callable[[ClaimState], dict[str, Any]]:
+    def node(state: ClaimState) -> dict[str, Any]:
+        if driver is None:
+            return {"fraud": None, "problems": [NOT_CHECKED]}
+        sync(db, driver)
+        found = investigate(
+            state["claim_id"],
+            llm,
+            graph_tools(driver),
+            record,
+            tokens_used=lambda: sum(llm.used()),
+        )
+        return {"fraud": found.report, "problems": found.problems}
+
+    return node

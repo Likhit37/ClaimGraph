@@ -3,26 +3,29 @@
 import logging
 import uuid
 from collections.abc import Iterator
+from contextlib import nullcontext
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy.exc import IntegrityError
 
 from app.api import main as api_main
 from app.api import runs as runs_api
-from app.db.models import Claim, Run, RunStep
+from app.db.models import Claim, Review, Run, RunStep
 from app.db.session import get_db
 from app.schemas.models import (
     Citation,
     ClaimFacts,
     CoverageResult,
     CoverageStatus,
+    FraudReport,
     Sourced,
 )
-from app.workflow.pipeline import LINKS_NOT_CHECKED
+from app.workflow.checkpoints import serializer
 
 AUTH_HEADER = {"Authorization": "Bearer test-run-token"}
 
@@ -53,6 +56,7 @@ class _FakeStore:
         }
         self.runs: dict[uuid.UUID, Run] = {}
         self.steps: list[RunStep] = []
+        self.reviews: list[Review] = []
         self.fail_on_run_commit = False
 
 
@@ -65,7 +69,18 @@ class _FakeSession:
         self.rolled_back = 0
         self.closed = False
 
-    def get(self, model: Any, pk: Any) -> Any:
+    def scalars(self, statement: Any) -> Any:
+        """Every stored row of the asked table: each test has only one run."""
+        model = statement.column_descriptions[0]["entity"]
+        rows = self.store.steps if model is RunStep else self.store.reviews
+
+        class Rows(list):
+            def first(self) -> Any:
+                return self[0] if self else None
+
+        return Rows(rows)
+
+    def get(self, model: Any, pk: Any, **_how: Any) -> Any:
         if model is Claim:
             return self.store.claims.get(pk)
         if model is Run:
@@ -85,6 +100,8 @@ class _FakeSession:
                 self.store.runs[obj.id] = obj
             elif isinstance(obj, RunStep):
                 self.store.steps.append(obj)
+            elif isinstance(obj, Review):
+                self.store.reviews.append(obj)
         self.pending.clear()
         self.committed += 1
 
@@ -106,6 +123,7 @@ def _approved_steps(_db: Any) -> runs_api.PipelineSteps:
                 citations=[Citation(file="policy.pdf", page=3)],
             )
         },
+        investigate=lambda _state: {"fraud": FraudReport()},
     )
 
 
@@ -131,6 +149,10 @@ def runs_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, Any]]:
 
     api_main.app.dependency_overrides[get_db] = _override_db
     api_main.app.dependency_overrides[runs_api.get_session_factory] = lambda: _session_factory
+    saver = InMemorySaver(serde=serializer())
+    api_main.app.dependency_overrides[runs_api.get_checkpointer_factory] = (
+        lambda: lambda: nullcontext(saver)
+    )
     api_main.app.dependency_overrides[runs_api.get_step_factory] = lambda: _approved_steps
     try:
         yield {
@@ -151,6 +173,21 @@ def test_run_routes_require_bearer_token(runs_env: dict[str, Any]) -> None:
     assert r1.headers.get("www-authenticate") == "Bearer"
     assert r2.status_code == 401
     assert r2.headers.get("www-authenticate") == "Bearer"
+
+
+def test_the_request_lets_go_of_the_database_before_the_run_starts(
+    runs_env: dict[str, Any],
+) -> None:
+    closed_when_the_run_began: list[bool] = []
+
+    def _factory(db: Any) -> runs_api.PipelineSteps:
+        closed_when_the_run_began.extend(s.closed for s in runs_env["request_sessions"])
+        return _approved_steps(db)
+
+    api_main.app.dependency_overrides[runs_api.get_step_factory] = lambda: _factory
+    runs_env["client"].post("/claims/CLM-1/runs", headers=AUTH_HEADER)
+
+    assert closed_when_the_run_began == [True]
 
 
 def test_start_run_returns_503_when_pipeline_not_configured(
@@ -216,7 +253,6 @@ def test_start_run_executes_in_fresh_session_and_get_run_matches_spec(
     assert body["payable"] == 37000.0
     assert body["coverage"] == "covered"
     assert body["flags"] == []
-    assert LINKS_NOT_CHECKED in body["reasons"]
     assert any(c == {"file": "policy.pdf", "page": 3} for c in body["citations"])
     assert body["finished_at"] is not None
 
@@ -232,6 +268,7 @@ def test_step_failure_routes_to_awaiting_review_without_leaking_text(
             extract=_failing_extract,
             validate=lambda _state: {"problems": []},
             coverage=lambda _state: {"coverage": None},
+            investigate=lambda _state: {"fraud": FraudReport()},
         )
 
     api_main.app.dependency_overrides[runs_api.get_step_factory] = lambda: _steps
@@ -244,7 +281,6 @@ def test_step_failure_routes_to_awaiting_review_without_leaking_text(
     assert body["status"] == "awaiting_review"
     assert body["recommendation"] == "review"
     assert "The extract step failed." in body["reasons"]
-    assert LINKS_NOT_CHECKED in body["reasons"]
     assert "secret-claim-text" not in str(body)
 
 
@@ -282,3 +318,70 @@ def test_start_run_rolls_back_and_returns_409_on_integrity_error(
     assert res.status_code == 409
     assert runs_env["request_sessions"][0].rolled_back == 1
     assert runs_env["background_sessions"] == []
+
+
+def _review_steps(_db: Any) -> runs_api.PipelineSteps:
+    """Coverage gives no answer, so the claim goes to a person."""
+    return runs_api.PipelineSteps(
+        extract=lambda _state: {"extracted": _complete_facts()},
+        validate=lambda _state: {"problems": []},
+        coverage=lambda _state: {"coverage": None},
+        investigate=lambda _state: {"fraud": FraudReport()},
+    )
+
+
+def _paused_run(runs_env: dict[str, Any]) -> str:
+    api_main.app.dependency_overrides[runs_api.get_step_factory] = lambda: _review_steps
+    response = runs_env["client"].post("/claims/CLM-1/runs", headers=AUTH_HEADER)
+    return response.json()["run_id"]
+
+
+def test_a_paused_run_is_finished_by_a_person(runs_env: dict[str, Any]) -> None:
+    client: TestClient = runs_env["client"]
+    run_id = _paused_run(runs_env)
+    assert client.get(f"/runs/{run_id}", headers=AUTH_HEADER).json()["status"] == "awaiting_review"
+
+    answer = {"outcome": "approve", "reviewer": "Asha", "note": "Checked by phone."}
+    response = client.post(f"/runs/{run_id}/review", json=answer, headers=AUTH_HEADER)
+
+    assert response.status_code == 200
+    body = client.get(f"/runs/{run_id}", headers=AUTH_HEADER).json()
+    assert body["status"] == "completed"
+    assert body["recommendation"] == "review"  # what the system said is kept
+    assert body["review"] == answer
+    trace = client.get(f"/runs/{run_id}/trace", headers=AUTH_HEADER).json()
+    assert trace["steps"][-1]["node"] == "human_review"
+
+    again = client.post(f"/runs/{run_id}/review", json=answer, headers=AUTH_HEADER)
+    assert again.status_code == 409
+    assert len(runs_env["store"].reviews) == 1
+
+
+def test_an_approved_run_cannot_be_reviewed(runs_env: dict[str, Any]) -> None:
+    client: TestClient = runs_env["client"]
+    run_id = client.post("/claims/CLM-1/runs", headers=AUTH_HEADER).json()["run_id"]
+
+    answer = {"outcome": "reject", "reviewer": "Asha"}
+    response = client.post(f"/runs/{run_id}/review", json=answer, headers=AUTH_HEADER)
+
+    assert response.status_code == 409
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"outcome": "maybe", "reviewer": "Asha"},
+        {"outcome": "approve", "reviewer": "  "},
+        {"outcome": "approve", "reviewer": "Asha", "payable": 99},
+        {"outcome": "approve", "reviewer": "A\x00"},
+    ],
+)
+def test_a_bad_answer_is_refused(runs_env: dict[str, Any], answer: dict[str, Any]) -> None:
+    run_id = _paused_run(runs_env)
+
+    response = runs_env["client"].post(
+        f"/runs/{run_id}/review", json=answer, headers=AUTH_HEADER
+    )
+
+    assert response.status_code == 422
+    assert runs_env["store"].reviews == []

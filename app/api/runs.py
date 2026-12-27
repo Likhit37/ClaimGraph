@@ -5,6 +5,7 @@ import os
 import time
 import uuid
 from collections.abc import Callable
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import partial
@@ -12,12 +13,16 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.auth import require_bearer_token
-from app.db.models import Claim, Run, RunStep
+from app.db.models import Claim, Review, Run, RunStep
 from app.db.session import SessionLocal, get_db
+from app.graph.client import get_driver
+from app.harness.llm import FREE_TIER, CountingGeminiClient
+from app.harness.trace import Tracer
 from app.retrieval.embeddings import GeminiEmbedder
 from app.schemas.models import Recommendation
 from app.workflow.adapters import (
@@ -25,9 +30,10 @@ from app.workflow.adapters import (
     make_db_policy_id_loader,
     make_hybrid_clause_retriever,
 )
+from app.workflow.checkpoints import postgres_checkpointer
 from app.workflow.coverage import coverage_node
 from app.workflow.extract import extract_node
-from app.workflow.llm import GeminiJSONClient
+from app.workflow.investigate import make_investigate_node
 from app.workflow.pipeline import Step, build_pipeline, run_claim
 from app.workflow.validate import validate_node
 
@@ -43,9 +49,12 @@ class PipelineSteps:
     extract: Step
     validate: Step
     coverage: Step
+    investigate: Step
+    tracer: Tracer | None = None
 
 
 SessionFactory = Callable[[], Session]
+CheckpointerFactory = Callable[[], AbstractContextManager[Any]]
 StepFactory = Callable[[Session], PipelineSteps]
 
 router = APIRouter(dependencies=[Depends(require_bearer_token)])
@@ -69,6 +78,13 @@ class RunStatusResponse(BaseModel):
     citations: list[dict[str, Any]] = Field(default_factory=list)
     started_at: datetime | None = None
     finished_at: datetime | None = None
+    review: dict[str, str | None] | None = None
+
+
+def get_checkpointer_factory() -> CheckpointerFactory | None:
+    """Opens the place paused runs are kept: the same database as everything else."""
+    url = os.getenv("DATABASE_URL", "").strip()
+    return partial(postgres_checkpointer, url) if url else None
 
 
 def get_session_factory() -> SessionFactory:
@@ -80,10 +96,13 @@ MODEL_SETTINGS = ("GEMINI_API_KEY", "GEMINI_MODEL", "GEMINI_EMBEDDING_MODEL")
 
 
 def build_steps(db: Session) -> PipelineSteps:
-    """The real extract, validate and coverage steps, reading through one session."""
-    llm = GeminiJSONClient()
+    """The real steps, reading through one session and writing one trace."""
+    llm = CountingGeminiClient(pacer=FREE_TIER)
     embedder = GeminiEmbedder()
+    tracer = Tracer(llm.used)
     return PipelineSteps(
+        tracer=tracer,
+        investigate=make_investigate_node(db, get_driver(), llm, tracer.add),
         extract=partial(extract_node, chunk_loader=make_db_chunk_loader(db), llm=llm),
         validate=validate_node,
         coverage=partial(
@@ -144,23 +163,35 @@ def _current_git_sha() -> str | None:
     return raw[:64] or None
 
 
+def _save_trace(db: Session, run_id: uuid.UUID, tracer: Tracer | None) -> None:
+    for step in tracer.steps if tracer else []:
+        db.add(RunStep(run_id=run_id, **step))
+
+
 def _execute_run(
     run_id: uuid.UUID,
     claim_id: str,
     session_factory: SessionFactory,
     step_factory: StepFactory,
+    checkpoints: CheckpointerFactory | None = None,
 ) -> None:
     """Execute one claim run in its own DB session with tracing disabled."""
     db = session_factory()
     started = time.perf_counter()
+    tracer = None
     try:
         steps = step_factory(db)
-        pipeline = build_pipeline(
-            extract=steps.extract,
-            validate=steps.validate,
-            coverage=steps.coverage,
-        )
-        final_state = run_claim(pipeline, claim_id=claim_id, run_id=str(run_id))
+        tracer = steps.tracer
+        with checkpoints() if checkpoints else nullcontext() as saver:
+            pipeline = build_pipeline(
+                extract=steps.extract,
+                validate=steps.validate,
+                coverage=steps.coverage,
+                investigate=steps.investigate,
+                checkpointer=saver,
+                **({"record": tracer.add} if tracer else {}),
+            )
+            final_state = run_claim(pipeline, claim_id=claim_id, run_id=str(run_id))
         latency_ms = max(0, int((time.perf_counter() - started) * 1000))
 
         decision = final_state.get("decision")
@@ -169,6 +200,7 @@ def _execute_run(
             logger.error("Run %s disappeared before saving decision", run_id)
             return
 
+        _save_trace(db, run_id, tracer)
         if decision is None:
             run.status = "failed"
             run.finished_at = datetime.now(UTC)
@@ -212,6 +244,7 @@ def _execute_run(
             if run is not None:
                 run.status = "failed"
                 run.finished_at = datetime.now(UTC)
+                _save_trace(db, run_id, tracer)
                 db.add(
                     RunStep(
                         run_id=run_id,
@@ -243,6 +276,7 @@ def start_claim_run(
     db: Annotated[Session, Depends(get_db)],
     session_factory: Annotated[SessionFactory, Depends(get_session_factory)],
     step_factory: Annotated[StepFactory | None, Depends(get_step_factory)],
+    checkpoints: Annotated[CheckpointerFactory | None, Depends(get_checkpointer_factory)],
 ) -> RunAcceptedResponse:
     clean_claim_id = _validate_claim_id(claim_id)
     if step_factory is None:
@@ -274,18 +308,24 @@ def start_claim_run(
             detail=f"Could not start run for claim '{clean_claim_id}'.",
         ) from exc
 
+    accepted = RunAcceptedResponse(
+        run_id=str(run.id),
+        claim_id=run.claim_id,
+        status=run.status,
+    )
+    # Reading the run back opened a new transaction. Let go of it: the run starts
+    # before this request is torn down, and making the saved-state tables waits
+    # for every open transaction.
+    db.close()
     background_tasks.add_task(
         _execute_run,
         run.id,
         clean_claim_id,
         session_factory,
         step_factory,
+        checkpoints,
     )
-    return RunAcceptedResponse(
-        run_id=str(run.id),
-        claim_id=run.claim_id,
-        status=run.status,
-    )
+    return accepted
 
 
 @router.get(
@@ -305,7 +345,14 @@ def get_run(
         )
 
     decision = run.decision or {}
+    review = None
+    # Only a run that was sent to review and is finished can have an answer.
+    if run.status == "completed" and decision.get("recommendation") == "review":
+        row = db.scalars(select(Review).where(Review.run_id == run.id)).first()
+        if row is not None:
+            review = {"outcome": row.outcome, "reviewer": row.reviewer, "note": row.note}
     return RunStatusResponse(
+        review=review,
         run_id=str(run.id),
         claim_id=run.claim_id,
         status=run.status,

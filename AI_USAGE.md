@@ -207,3 +207,21 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** connected extract, validate and coverage to the run routes, changed the model to `gemini-3.5-flash-lite`, and ran test claims 2001, 2005, 2007 and 2010 with real Gemini on synthetic data (4 of 4 as expected)
 - **We decided:** to use a model with a larger free daily limit, and to let the key be used through `--env-file .env` without being shown
 - **Mistakes and how they were caught:** Claude Code had said Gemini was never used successfully; AI Studio's usage panel showed earlier requests
+
+## 2026-12-26 · Likhit · Scoring script and first report
+- **Tool:** Claude Code (overnight, unattended)
+- **AI did:** wrote `evaluation/run.py` and `scoring.py` and ran the 10 test claims with `gemini-3.5-flash-lite`: 10 of 10
+- **We decided:** to keep reports in `evaluation/reports/`
+- **Mistakes and how they were caught:** none found
+
+## 2026-12-26 · Likhit · Stages 3 to 5
+- **Tool:** Claude Code (overnight, unattended)
+- **AI did:** the graph loader, queries and flag rules; the agent loop; pause and resume with the review, trace and graph routes; 11 linked and injected test claims; the demo screen and loader; documents
+- **We decided:** 21 test claims instead of 50, and light testing with no separate AI review, to meet the deadline
+- **Mistakes and how they were caught:** test descriptions so alike that the copied-description rule fired (caught by the graph tests); an upload that gave up on one dropped connection (caught by the first full scoring run)
+
+## 2026-12-27 · Likhit · Checking the overnight work
+- **Tool:** Claude Code, with four read-only review agents
+- **AI did:** found and fixed a hang on the first run against a new database, then had agents review the unpushed work: 21 findings held up and were fixed, 3 did not
+- **We decided:** to fix all of them before pushing
+- **Mistakes and how they were caught:** Claude Code's own checkpoint code hung the first assessment for ever; no test started from an empty database. It left the scoring run unchecked for nine hours and found the hang only when asked for progress. The review also showed the copied-description check missed long stories, and that some sentences in the documents were wrong
