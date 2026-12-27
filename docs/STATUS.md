@@ -14,7 +14,7 @@ Last updated: 2026-12-27
 - 27 December: fixed a hang on a new database and 21 review findings; 21 of 21 test claims right (`evaluation/reports/2026-12-27-0802.md`)
 
 ## In progress
-**Likhit:** pushing and merging that work, then a fresh-clone check
+**Likhit:** pushing and merging that work
 
 **Partner:** paused on `app/` by agreement; pull request 39 (PDF time limit) is left out
 
@@ -23,7 +23,7 @@ Last updated: 2026-12-27
 
 ## Next
 1. Push and merge the overnight branches
-2. Test the setup from a fresh clone
+2. Start the databases from nothing on the partner's computer (a fresh clone installs and passes its tests here)
 3. Each person explains their own part, then the other's
 4. Tag `v1.0.0` after both approve
 
