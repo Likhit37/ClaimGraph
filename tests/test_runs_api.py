@@ -175,6 +175,21 @@ def test_run_routes_require_bearer_token(runs_env: dict[str, Any]) -> None:
     assert r2.headers.get("www-authenticate") == "Bearer"
 
 
+def test_the_request_lets_go_of_the_database_before_the_run_starts(
+    runs_env: dict[str, Any],
+) -> None:
+    closed_when_the_run_began: list[bool] = []
+
+    def _factory(db: Any) -> runs_api.PipelineSteps:
+        closed_when_the_run_began.extend(s.closed for s in runs_env["request_sessions"])
+        return _approved_steps(db)
+
+    api_main.app.dependency_overrides[runs_api.get_step_factory] = lambda: _factory
+    runs_env["client"].post("/claims/CLM-1/runs", headers=AUTH_HEADER)
+
+    assert closed_when_the_run_began == [True]
+
+
 def test_start_run_returns_503_when_pipeline_not_configured(
     runs_env: dict[str, Any],
 ) -> None:

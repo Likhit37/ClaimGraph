@@ -63,6 +63,11 @@ def _find(db: Session, run_id: str, **how: Any) -> Run:
     return run
 
 
+def _waiting(run: Run) -> None:
+    if run.status != "awaiting_review":
+        raise HTTPException(status.HTTP_409_CONFLICT, "This run is not waiting for review.")
+
+
 @router.post("/runs/{run_id}/review", response_model=ReviewResponse)
 def review_run(
     run_id: str,
@@ -70,20 +75,26 @@ def review_run(
     db: Annotated[Session, Depends(get_db)],
     checkpoints: Annotated[CheckpointerFactory | None, Depends(get_checkpointer_factory)],
 ) -> ReviewResponse:
-    # The row is locked until the commit, so two reviewers cannot both answer.
-    run = _find(db, run_id, with_for_update=True)
-    if run.status != "awaiting_review":
-        raise HTTPException(status.HTTP_409_CONFLICT, "This run is not waiting for review.")
+    _waiting(_find(db, run_id))
     if checkpoints is None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Review is not configured.")
+    # Let go before opening the saved state: making its tables waits for open
+    # transactions, and this request's own would never close.
+    db.rollback()
 
     review = ReviewOutcome(**answer.model_dump())
     try:
         with checkpoints() as saver:
+            # The row is locked until the commit, so two reviewers cannot both answer.
+            run = _find(db, run_id, with_for_update=True)
+            _waiting(run)
             state = resume_run(saver, run_id=str(run.id), review=review)
+    except HTTPException:
+        db.rollback()
+        raise
     except Exception as error:
         db.rollback()
-        logger.error("Resuming run %s failed (error_type=%s)", run.id, type(error).__name__)
+        logger.error("Resuming run %s failed (error_type=%s)", run_id, type(error).__name__)
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE, "The run could not be resumed."
         ) from error

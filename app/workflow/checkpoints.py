@@ -4,6 +4,7 @@ LangGraph saves the state after each step in tables in the same PostgreSQL
 database. A run that waits for a person is read back from there.
 """
 
+import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 
@@ -31,6 +32,11 @@ SAVED_TYPES = [
     )
 ]
 
+# Making the tables waits for every open transaction. Give up rather than hang.
+SETUP_LOCK_TIMEOUT = "30s"
+# Two first runs at once would wait on each other.
+_setup_lock = threading.Lock()
+
 
 def serializer() -> JsonPlusSerializer:
     return JsonPlusSerializer(allowed_msgpack_modules=SAVED_TYPES)
@@ -47,5 +53,8 @@ def postgres_checkpointer(database_url: str) -> Iterator[PostgresSaver]:
         row_factory=dict_row,
     ) as connection:
         saver = PostgresSaver(connection, serde=serializer())
-        saver.setup()
+        connection.execute("SELECT set_config('lock_timeout', %s, false)", (SETUP_LOCK_TIMEOUT,))
+        with _setup_lock:
+            saver.setup()
+        connection.execute("RESET lock_timeout")
         yield saver

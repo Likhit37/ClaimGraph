@@ -308,6 +308,15 @@ def start_claim_run(
             detail=f"Could not start run for claim '{clean_claim_id}'.",
         ) from exc
 
+    accepted = RunAcceptedResponse(
+        run_id=str(run.id),
+        claim_id=run.claim_id,
+        status=run.status,
+    )
+    # Reading the run back opened a new transaction. Let go of it: the run starts
+    # before this request is torn down, and making the saved-state tables waits
+    # for every open transaction.
+    db.close()
     background_tasks.add_task(
         _execute_run,
         run.id,
@@ -316,11 +325,7 @@ def start_claim_run(
         step_factory,
         checkpoints,
     )
-    return RunAcceptedResponse(
-        run_id=str(run.id),
-        claim_id=run.claim_id,
-        status=run.status,
-    )
+    return accepted
 
 
 @router.get(
