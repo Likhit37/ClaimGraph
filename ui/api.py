@@ -16,7 +16,8 @@ class ApiError(RuntimeError):
 class ApiClient:
     def __init__(self, base_url: str, token: str, client: httpx.Client | None = None) -> None:
         self._client = client or httpx.Client(base_url=base_url, timeout=30.0)
-        self._headers = {"Authorization": f"Bearer {token}"}
+        # An empty token must not end in a space, which is not a legal header.
+        self._headers = {"Authorization": f"Bearer {token.strip()}".strip()}
 
     def _call(self, method: str, path: str, **kwargs: Any) -> dict[str, Any]:
         try:
@@ -43,7 +44,7 @@ class ApiClient:
             if run["status"] != "running":
                 return run
             sleep(1)
-        raise ApiError("The run is still going. Open it again later with its run number.")
+        raise ApiError("The run is still going. Press 'Check again' in a moment.")
 
     def review(self, run_id: str, outcome: str, reviewer: str, note: str) -> None:
         body = {"outcome": outcome, "reviewer": reviewer, "note": note or None}

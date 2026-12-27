@@ -54,7 +54,10 @@ def show(client: api.ApiClient, run: dict) -> None:
     st.subheader("Result")
     st.text(f"Claim {run['claim_id']} - run {run['run_id']} - {run['status']}")
     recommendation = run["recommendation"]
-    if recommendation is None:
+    if run["status"] == "running":
+        st.info("Still running. If the API was restarted meanwhile, assess the claim again.")
+        st.button("Check again")
+    elif recommendation is None:
         st.error("This run gave no answer.")
     else:
         COLOURS[recommendation](f"Recommendation: {recommendation.upper()}")

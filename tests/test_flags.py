@@ -1,5 +1,6 @@
 """The flag rules: each needs a query result behind it, and lookalikes pass."""
 
+from app.graph import queries
 from app.graph.flags import flags_from, within_a_year
 from app.graph.load import normalised
 from app.schemas.models import FlagType, ToolName
@@ -67,3 +68,18 @@ def test_numbers_match_however_they_are_written():
     assert normalised("98-765 43210") == normalised("9876543210")
     assert normalised("  ") is None
     assert normalised(None) is None
+
+
+def test_a_long_story_with_one_phrase_changed_is_still_a_copy(monkeypatch):
+    sentence = (
+        "On the evening of the third a heavy goods truck came round the bend far too fast "
+        "and clipped the front left corner of my parked car outside the shop, breaking the "
+        "headlamp, bending the bumper and scraping the whole wing before the driver stopped."
+    )
+    # Over 200 words: only then does SequenceMatcher start ignoring common ones.
+    story = " ".join([sentence] * 5)
+    row = {"claim_id": "CLM-2", "claimant_id": "CUST-2", "mine": story,
+           "theirs": story.replace("heavy goods truck", "big lorry", 1)}
+    monkeypatch.setattr(queries, "_ask", lambda driver, claim_id, query: [row])
+
+    assert [found["claim_id"] for found in queries.similar_descriptions(None, "CLM-1")] == ["CLM-2"]

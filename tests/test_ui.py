@@ -98,6 +98,43 @@ def test_a_claim_number_cannot_change_the_address():
     assert seen[0].endswith("/runs")
 
 
+def test_an_empty_token_still_makes_a_legal_header():
+    seen = []
+
+    def handler(request):
+        seen.append(request.headers["Authorization"])
+        return httpx.Response(200, json={"run_id": "R1"})
+
+    transport = httpx.MockTransport(handler)
+    api.ApiClient("", " ", httpx.Client(base_url="http://api", transport=transport)).start_run("C")
+
+    assert seen == ["Bearer"]
+
+
+def test_a_run_still_going_is_not_shown_as_a_failure(monkeypatch):
+    class Running(FakeApi):
+        def get_run(self, run_id):
+            return {**RUN, "status": "running", "recommendation": None, "reasons": [],
+                    "citations": [], "flags": []}
+
+    monkeypatch.setattr(api, "ApiClient", Running)
+    screen = AppTest.from_file("../ui/streamlit_app.py", default_timeout=30)
+    screen.session_state["run_id"] = "R1"
+    screen.run()
+
+    assert "Still running" in screen.info[0].value
+    assert not screen.error
+    assert "Check again" in [button.label for button in screen.button]
+
+
+def test_loading_without_the_embedding_settings_stops_first(monkeypatch):
+    monkeypatch.setenv("API_BEARER_TOKEN", "t")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+
+    with pytest.raises(SystemExit, match="GEMINI_API_KEY"):
+        load_demo.main()
+
+
 def test_graph_labels_cannot_break_out_of_the_drawing():
     graph = {"nodes": [{"id": 'Garage:"x', "type": "Garage", "label": '"x]'}], "edges": []}
 

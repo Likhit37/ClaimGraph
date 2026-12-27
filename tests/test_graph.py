@@ -162,3 +162,12 @@ def test_each_generated_test_claim_gets_exactly_its_flags(driver):
     assert wrong == {}
     assert len(expected) == 21
     assert sum(bool(case.get("flags")) for case in expected) == 5
+
+
+def test_a_policy_with_no_usable_vehicle_number_does_not_stop_the_copy(driver):
+    # Last: it replaces the graph the earlier tests share.
+    blank = {**claim(1, 1), "vehicle": None}
+
+    replace(driver, [person(1)], [blank])
+
+    assert queries.get_claim(driver, "CLM-1")[0]["vehicle"] is None

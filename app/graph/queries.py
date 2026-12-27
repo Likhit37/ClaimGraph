@@ -120,7 +120,9 @@ def garage_links(driver: Driver, claim_id: str) -> list[dict]:
 def similar_descriptions(driver: Driver, claim_id: str) -> list[dict]:
     found = []
     for row in _ask(driver, DESCRIPTIONS, claim_id):
-        likeness = SequenceMatcher(None, _words(row["mine"]), _words(row["theirs"])).ratio()
+        mine, theirs = _words(row["mine"]), _words(row["theirs"])
+        # autojunk would ignore common words in a long story and miss a copy.
+        likeness = SequenceMatcher(None, mine, theirs, autojunk=False).ratio()
         if likeness >= COPIED_AT:
             found.append(
                 {
@@ -153,5 +155,5 @@ def neighbourhood(driver: Driver, claim_id: str) -> dict[str, list[dict]]:
     return {"nodes": list(nodes.values()), "edges": edges}
 
 
-def _words(text: str) -> str:
-    return " ".join(re.findall(r"\w+", text.lower()))
+def _words(text: str) -> list[str]:
+    return re.findall(r"\w+", text.lower())

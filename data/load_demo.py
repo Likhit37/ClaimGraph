@@ -1,8 +1,8 @@
-"""Load the 21 test claims, with their links, into a running API.
+"""Load the 35 made-up claims, with their links, into a running API.
 
     uv run --env-file .env python -m data.load_demo
 
-It needs API_BEARER_TOKEN, and API_URL if the API is not on port 8000. Running
+It needs API_BEARER_TOKEN and the GEMINI_ embedding settings, and API_URL if the API is not on port 8000. Running
 it again skips what is already there.
 """
 
@@ -17,6 +17,7 @@ import httpx
 CASES = Path(__file__).parents[1] / "evaluation" / "cases"
 FOLDERS = (CASES, CASES / "links")
 RETRIES = 4
+EMBEDDING_SETTINGS = ("GEMINI_API_KEY", "GEMINI_EMBEDDING_MODEL")
 
 
 def records(folder: Path, kind: str) -> list[dict]:
@@ -63,6 +64,10 @@ def main() -> None:
     token = os.getenv("API_BEARER_TOKEN", "").strip()
     if not token:
         sys.exit("API_BEARER_TOKEN is not set.")
+    # Without these the API stores pages it can never search by meaning, and a
+    # second load skips them as already there.
+    if not all(os.getenv(name, "").strip() for name in EMBEDDING_SETTINGS):
+        sys.exit(f"Set {' and '.join(EMBEDDING_SETTINGS)} first (run with --env-file .env).")
     url = os.getenv("API_URL", "http://127.0.0.1:8000")
     headers = {"Authorization": f"Bearer {token}"}
     with httpx.Client(base_url=url, headers=headers, timeout=120.0) as client:

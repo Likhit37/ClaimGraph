@@ -32,8 +32,8 @@ CREATE (c:Claim {id: row.id, date: row.date, description: row.description})
 MERGE (p)-[:FILED]->(c)
 MERGE (policy:Policy {id: row.policy})
 MERGE (c)-[:UNDER]->(policy)
-MERGE (v:Vehicle {reg: row.vehicle})
-MERGE (c)-[:INVOLVES]->(v)
+FOREACH (reg IN CASE WHEN row.vehicle IS NULL THEN [] ELSE [row.vehicle] END |
+  MERGE (v:Vehicle {reg: reg}) MERGE (c)-[:INVOLVES]->(v))
 FOREACH (garage IN CASE WHEN row.garage IS NULL THEN [] ELSE [row.garage] END |
   MERGE (g:Garage {id: garage}) MERGE (c)-[:REPAIRED_AT]->(g))
 """

@@ -19,5 +19,7 @@ def _driver(uri: str, password: str) -> Driver:
         uri,
         auth=("neo4j", password),
         connection_timeout=5.0,
+        # The default of 30 s is longer than the screen waits for an answer.
+        max_transaction_retry_time=5.0,
         notifications_min_severity="OFF",
     )

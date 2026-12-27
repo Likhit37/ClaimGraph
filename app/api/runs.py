@@ -21,7 +21,7 @@ from app.api.auth import require_bearer_token
 from app.db.models import Claim, Review, Run, RunStep
 from app.db.session import SessionLocal, get_db
 from app.graph.client import get_driver
-from app.harness.llm import CountingGeminiClient
+from app.harness.llm import FREE_TIER, CountingGeminiClient
 from app.harness.trace import Tracer
 from app.retrieval.embeddings import GeminiEmbedder
 from app.schemas.models import Recommendation
@@ -97,7 +97,7 @@ MODEL_SETTINGS = ("GEMINI_API_KEY", "GEMINI_MODEL", "GEMINI_EMBEDDING_MODEL")
 
 def build_steps(db: Session) -> PipelineSteps:
     """The real steps, reading through one session and writing one trace."""
-    llm = CountingGeminiClient()
+    llm = CountingGeminiClient(pacer=FREE_TIER)
     embedder = GeminiEmbedder()
     tracer = Tracer(llm.used)
     return PipelineSteps(
