@@ -225,3 +225,9 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** found and fixed a hang on the first run against a new database, then had agents review the unpushed work: 21 findings held up and were fixed, 3 did not
 - **We decided:** to fix all of them before pushing
 - **Mistakes and how they were caught:** Claude Code's own checkpoint code hung the first assessment for ever; no test started from an empty database. It left the scoring run unchecked for nine hours and found the hang only when asked for progress. The review also showed the copied-description check missed long stories, and that some sentences in the documents were wrong
+
+## 2026-12-27 · Likhit · Partner guide
+- **Tool:** Claude Code, with two agents checking the guide and two trying to refute them
+- **AI did:** rewrote `docs/PARTNER_GUIDE.md` for the finished project, then followed it on a fresh copy with empty databases
+- **We decided:** the guide says plainly that `ui/`, which the plan gave to the partner, was built on Likhit's side
+- **Mistakes and how they were caught:** the first draft did not say to change the old model name in an existing `.env` (caught by the checking agents). Following it showed that the screen needs `Enter` after the claim number, and that the free embedding limit can run out in a day of testing

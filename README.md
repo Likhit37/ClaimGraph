@@ -117,3 +117,4 @@ The tests use no model and no database. GitHub runs them, the lint check and a s
 - The graph is rebuilt before each investigation: fine for hundreds of claims, not millions.
 - One shared access token and one API process; no user accounts. It is not meant to be put on the internet.
 - The free model tier is slow at times: a claim can take from a few seconds to over a minute. The app also waits so as to stay under 15 model requests a minute, so a second claim straight after the first takes longer.
+- The free embedding service also has a daily limit (1,000 requests on our key; loading the demo claims uses about 175). Once it is used up, claims go to review with "Coverage could not be checked".
