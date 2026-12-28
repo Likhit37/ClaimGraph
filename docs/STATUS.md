@@ -13,7 +13,7 @@ Last updated: 2026-12-27
 ## In progress
 **Likhit:** nothing
 
-**Partner:** paused on `app/` by agreement; pull request 39 (PDF time limit) is left out
+**Partner:** paused on `app/` by agreement; pull request 39 (PDF time limit) is left out. Reviewed again on 28 December: the new code works, but `main` must be merged into it (`docs/reviews/2026-12-28-pr39-fourth.md`)
 
 ## Blocked
 - Nothing

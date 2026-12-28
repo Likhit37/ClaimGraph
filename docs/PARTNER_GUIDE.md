@@ -157,10 +157,10 @@ For each part, be ready to name one failure we hit. The walkthrough lists some.
 ## 7. Your pull request 39 (PDF time limit)
 It was left out of this work, so `README.md` lists it as a known limit.
 
-- Your last push (`9087e03`, the fixes after the third review) **has not been reviewed yet**.
+- Your last push (`9087e03`) was reviewed on 28 December: **the fixes work**. Read `docs/reviews/2026-12-28-pr39-fourth.md`.
 - `main` has moved since, and it now conflicts in `AI_USAGE.md`, `app/api/main.py`, `docs/journal/2026-12-26-abhinav.md` and `tests/test_api_hardening.py`.
 
-Tell Likhit whether you want to finish it or close it. To finish it, merge `main` into your branch, keep every journal and log entry, and ask for a review. Before merging, read "If pull request 44 merges first" in `docs/reviews/2026-12-26-pr39-third.md`: it has merged, and Git leaves mistakes outside the conflict marks.
+Tell Likhit whether you want to finish it or close it. To finish it, merge `main` into your branch, keep every journal and log entry, and ask for a review. Before merging, read "Fix before merging" in the fourth review: Git also leaves mistakes outside the conflict marks.
 
 ## 8. How we work
 - You change `main` only through a pull request, and it needs Likhit's approval.

@@ -231,3 +231,9 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** rewrote `docs/PARTNER_GUIDE.md` for the finished project, then followed it on a fresh copy with empty databases
 - **We decided:** the guide says plainly that `ui/`, which the plan gave to the partner, was built on Likhit's side
 - **Mistakes and how they were caught:** the first draft did not say to change the old model name in an existing `.env` (caught by the checking agents). Following it showed that the screen needs `Enter` after the claim number, and that the free embedding limit can run out in a day of testing
+
+## 2026-12-28 · Likhit · Fourth review of pull request 39
+- **Tool:** Claude Code, with two review agents and two trying to refute them
+- **AI did:** read and ran the partner's last push, removed each fix to see whether a test noticed, load-tested a real server and ran the attack tests
+- **We decided:** nothing yet; approving is Likhit's decision, and no comment was posted on GitHub
+- **Mistakes and how they were caught:** one reviewer called the 100-claim refusals a merge blocker; the second agent and the project's own attack test showed it is not. No time limit was set on the agents, so the review took over an hour, found out only when Likhit asked
