@@ -235,5 +235,5 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 ## 2026-12-28 · Likhit · Fourth review of pull request 39
 - **Tool:** Claude Code, with two review agents and two trying to refute them
 - **AI did:** read and ran the partner's last push, removed each fix to see whether a test noticed, load-tested a real server and ran the attack tests
-- **We decided:** nothing yet; approving is Likhit's decision, and no comment was posted on GitHub
+- **We decided:** nothing yet; approving is Likhit's decision; Likhit then asked for the points to be posted as a comment on the pull request
 - **Mistakes and how they were caught:** one reviewer called the 100-claim refusals a merge blocker; the second agent and the project's own attack test showed it is not. No time limit was set on the agents, so the review took over an hour, found out only when Likhit asked
