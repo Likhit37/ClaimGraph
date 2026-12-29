@@ -113,7 +113,7 @@ The tests use no model and no database. GitHub runs them, the lint check and a s
 - All data is invented, and the test claims are tidier than real paperwork.
 - 21 test claims, fewer than the 50 first planned.
 - Documents must be PDFs containing text; scanned images are not read.
-- No time limit on reading a badly built PDF at upload (pull request 39 was left out).
+- Reading the PDFs of one claim or policy may take 15 seconds at most, and a claim holds at most 20 files. When the PDF readers are all busy, an upload is answered `503` and must be sent again.
 - The graph is rebuilt before each investigation: fine for hundreds of claims, not millions.
 - One shared access token and one API process; no user accounts. It is not meant to be put on the internet.
 - The free model tier is slow at times: a claim can take from a few seconds to over a minute. The app also waits so as to stay under 15 model requests a minute, so a second claim straight after the first takes longer.

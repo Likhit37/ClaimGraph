@@ -285,3 +285,9 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** merged `origin/main` (`481836d`) keeping every `AI_USAGE.md` entry; moved `_delayed_pool_worker_main` and `_fake_parent_spawning_child` from `tests/test_pdf_timeout.py` into `tests/spawn_helpers.py` (importing only stdlib and `app.retrieval.pdf`) so spawned Windows child processes avoid importing the full test module
 - **We decided:** follow `docs/reviews/2026-12-29-pr39-fifth.md` with no app code changes
 - **Mistakes and how they were caught:** keeping spawn target functions inside `tests/test_pdf_timeout.py` forced Windows child processes to import FastAPI, ReportLab, and the whole test file (~10 s, tripping the 10 s start-up timeout); caught by Likhit's fifth review on Windows
+
+## 2026-12-29 · Likhit · Merging pull request 39
+- **Tool:** Claude Code, on the hourly watch
+- **AI did:** checked the partner's test fix, ran the suite on Windows, merged the pull request under Likhit's standing instruction, sent bursts of claims to the merged code and updated the documents
+- **We decided:** no review agents for a change that only moved test code
+- **Mistakes and how they were caught:** the plan was to list database `500`s under load as a known limit, from numbers measured before `main` was merged in. A burst on the merged code did not show them, so they were left out
