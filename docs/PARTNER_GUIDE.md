@@ -20,7 +20,7 @@ On 21 made-up claims with the real model, the decision was right 21 times with n
 |---|---|
 | Run everything from empty databases on your computer | Sections 3 and 4 |
 | Explain your own part, then Likhit's | Section 6 |
-| Decide about your pull request 39 | Section 7 |
+| Explain your pull request 39 | Section 7 |
 | Tag `v1.0.0` | Approve it once the rows above are done |
 
 ## 3. Set up
@@ -155,12 +155,9 @@ New choices are recorded in `docs/decisions/2026-12-26-*.md`. The ones to read: 
 For each part, be ready to name one failure we hit. The walkthrough lists some.
 
 ## 7. Your pull request 39 (PDF time limit)
-It is not merged yet, so `README.md` still lists it as a known limit.
+Merged on 29 December. Pull `main` before you start anything new.
 
-- Your merge of `main` (`8eca88f`) was reviewed on 29 December: **the app code is right**.
-- One test fails on Windows. Read `docs/reviews/2026-12-29-pr39-fifth.md` or the comment on the pull request.
-
-Make that fix on your branch and push. It is checked every hour while Likhit's session is open.
+Be ready to explain why PDFs are read in separate processes, and one failure: a new test passed on GitHub's Linux and failed on Windows, because the new process had to import the whole test file before it could start.
 
 ## 8. How we work
 - You change `main` only through a pull request, and it needs Likhit's approval.

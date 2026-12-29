@@ -131,6 +131,7 @@ A warning sign is called a **flag**. It means "look at this", never "this person
 | Alembic | A change log for the database's shape | Applies each change in order, on every computer. **Built** (`migrations/`) |
 | reportlab | A tool that writes PDF files from code | Makes the sample policies and claim forms. **Built** (`data/generator.py`) |
 | pypdf | A tool that reads text out of PDF files | Reads claim documents (`app/retrieval/`). Also lets tests confirm each fact is on the page we say. **Built** (`tests/test_generator.py`) |
+| Parser processes | Helpers in separate rooms who read the PDFs; one who gets stuck is sent out and replaced | A badly built PDF cannot hang the server. Reading has a time limit. **Built** (`app/retrieval/pdf.py`) |
 | Decision rules | A fixed checklist, applied in order, that turns the findings into approve, reject or ask a human | The same findings always give the same answer, and no AI decides. A claim that does not name its policy, person and vehicle goes to a person. **Built** (`app/workflow/decide.py`) |
 | Explain step | Adds the findings and page numbers to the reasons for a decision, so a person can check them | Plain code, so the words cannot disagree with the decision. **Built** (`app/workflow/explain.py`) |
 | Investigation | The step that looks for suspicious links between claims | A busy garage alone is never a flag. **Built** (`app/workflow/investigate.py`) |

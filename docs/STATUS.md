@@ -1,5 +1,5 @@
 # Project status
-Last updated: 2026-12-27
+Last updated: 2026-12-29
 
 ## Done
 - Stage 0: repository, commit check, `main` protected, partner set up
@@ -13,7 +13,7 @@ Last updated: 2026-12-27
 ## In progress
 **Likhit:** nothing
 
-**Partner:** paused on `app/` by agreement; pull request 39 (PDF time limit) is left out. Reviewed on 29 December: `main` is merged in, and one test still fails on Windows (`docs/reviews/2026-12-29-pr39-fifth.md`)
+**Partner:** nothing. Pull request 39 (PDF time limit) was merged on 29 December (`docs/reviews/2026-12-29-pr39-sixth.md`)
 
 ## Blocked
 - Nothing
