@@ -1,18 +1,26 @@
 import logging
+import os
 import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import date
 from decimal import Decimal
 from pathlib import PurePosixPath
-from typing import Annotated
+from typing import Annotated, Any
 
+import httpx
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, status
 from pydantic import BaseModel
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.auth import require_bearer_token
+from app.api.graph import router as graph_router
+from app.api.review import router as review_router
+from app.api.runs import router as runs_router
 from app.db.models import Chunk, Claim, Claimant, Document, Policy
 from app.db.session import get_db
+from app.retrieval.embeddings import Embedder, GeminiEmbedder
 from app.retrieval.pdf import (
     DEFAULT_PARSE_TIMEOUT_SECONDS,
     ParsedDocument,
@@ -27,7 +35,34 @@ from app.retrieval.pdf import (
 
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="ClaimGraph API", version="0.1.0")
+
+def _normalized_embedding_model() -> str:
+    return os.getenv("GEMINI_EMBEDDING_MODEL", "").strip().removeprefix("models/").strip()
+
+
+def _warn_if_embeddings_unconfigured() -> None:
+    missing: list[str] = []
+    if not os.getenv("GEMINI_API_KEY", "").strip():
+        missing.append("GEMINI_API_KEY")
+    if not _normalized_embedding_model():
+        missing.append("GEMINI_EMBEDDING_MODEL")
+    if missing:
+        logger.warning(
+            "Embedding configuration missing (%s); uploads will be stored without embeddings.",
+            ", ".join(missing),
+        )
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    _warn_if_embeddings_unconfigured()
+    yield
+
+
+app = FastAPI(title="ClaimGraph API", version="0.1.0", lifespan=lifespan)
+app.include_router(runs_router)
+app.include_router(graph_router)
+app.include_router(review_router)
 
 MAX_PDF_BYTES = 10 * 1024 * 1024
 MAX_PDF_PAGES = 100
@@ -86,6 +121,14 @@ class ClaimResponse(BaseModel):
     description: str | None = None
     status: str
     documents: list[DocumentSummary]
+
+
+def get_embedder() -> Embedder | None:
+    if not os.getenv("GEMINI_API_KEY", "").strip():
+        return None
+    if not _normalized_embedding_model():
+        return None
+    return GeminiEmbedder()
 
 
 def _sanitize_text(text: str) -> str:
@@ -175,13 +218,12 @@ def _safe_filename(raw: str | None) -> str:
         return "document.pdf"
     return base[:MAX_FILENAME_LEN]
 
-
 def _parse_pdf_upload(
     upload: UploadFile,
     *,
     timeout_seconds: float | None = None,
     parse_elapsed_out: list[float] | None = None,
-) -> tuple[int, ParsedDocument]:
+) -> tuple[str, int, ParsedDocument, list[str]]:
     pdf_bytes = upload.file.read()
     filename = _safe_filename(upload.filename)
     if len(pdf_bytes) > MAX_PDF_BYTES:
@@ -242,13 +284,57 @@ def _parse_pdf_upload(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"PDF '{filename}' exceeds {MAX_PDF_CHARS} characters.",
         )
-    return total_pages, parsed
+    sanitized_contents = [_sanitize_text(chunk.content) for chunk in parsed.chunks]
+    return filename, total_pages, parsed, sanitized_contents
 
 
-def _store_parsed_document(
+def _embed_pdf_chunks(
+    filename: str,
+    sanitized_contents: list[str],
+    embedder: Embedder | None,
+) -> list[list[float] | None]:
+    if embedder is None or not sanitized_contents:
+        return [None] * len(sanitized_contents)
+    try:
+        embeddings = list(embedder.embed_texts(sanitized_contents))
+    except Exception as exc:
+        status_code = (
+            exc.response.status_code
+            if isinstance(exc, httpx.HTTPStatusError)
+            else None
+        )
+        # Never log exc text: it may include URLs, model names, or a malformed API key.
+        logger.error(
+            "Embedding failed for PDF %r (error_type=%s, status_code=%s)",
+            filename,
+            type(exc).__name__,
+            status_code,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Could not embed PDF '{filename}': embedding service failed.",
+        ) from exc
+    if len(embeddings) != len(sanitized_contents):
+        logger.error(
+            "Embedding count mismatch for PDF %r (expected=%d, got=%d)",
+            filename,
+            len(sanitized_contents),
+            len(embeddings),
+        )
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Could not embed PDF '{filename}': embedding service failed.",
+        )
+    return embeddings
+
+
+def _store_embedded_document(
     db: Session,
+    filename: str,
     total_pages: int,
-    parsed: ParsedDocument,
+    parsed: Any,
+    sanitized_contents: list[str],
+    embeddings: list[list[float] | None],
     *,
     policy_id: str | None = None,
     claim_id: str | None = None,
@@ -256,18 +342,21 @@ def _store_parsed_document(
     doc = Document(
         policy_id=policy_id,
         claim_id=claim_id,
-        filename=parsed.filename,
+        filename=filename,
         sha256=parsed.sha256,
     )
     db.add(doc)
     db.flush()
 
-    for chunk in parsed.chunks:
+    for chunk, content, vector in zip(
+        parsed.chunks, sanitized_contents, embeddings, strict=True
+    ):
         db.add(
             Chunk(
                 document_id=doc.id,
                 page=chunk.page,
-                content=_sanitize_text(chunk.content),
+                content=content,
+                embedding=vector,
             )
         )
 
@@ -342,6 +431,7 @@ def create_policy(
     deductible: Annotated[Decimal, Form()],
     file: Annotated[UploadFile, File()],
     db: Annotated[Session, Depends(get_db)],
+    embedder: Annotated[Embedder | None, Depends(get_embedder)],
 ) -> PolicyResponse:
     policy_id = _validate_text(id, "id", max_len=MAX_ID_LEN)
     clean_holder = _validate_text(holder_id, "holder_id", max_len=MAX_ID_LEN)
@@ -354,8 +444,17 @@ def create_policy(
     clean_limit = _validate_amount(coverage_limit, "coverage_limit")
     clean_deductible = _validate_amount(deductible, "deductible")
 
-    # Parse before touching the DB so no connection is held while waiting or parsing.
-    total_pages, parsed_doc = _parse_pdf_upload(file)
+    # Parse first, then check DB preconditions and release the read transaction before embedding.
+    filename, total_pages, parsed, sanitized_contents = _parse_pdf_upload(file)
+    if db.get(Policy, policy_id) is not None or db.get(Claimant, clean_holder) is None:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Could not create policy '{policy_id}' (duplicate id or missing holder '{clean_holder}').",
+        )
+    db.rollback()
+
+    embeddings = _embed_pdf_chunks(filename, sanitized_contents, embedder)
 
     policy = Policy(
         id=policy_id,
@@ -369,8 +468,14 @@ def create_policy(
     db.add(policy)
     try:
         db.flush()
-        doc_summary = _store_parsed_document(
-            db, total_pages, parsed_doc, policy_id=policy.id
+        doc_summary = _store_embedded_document(
+            db,
+            filename,
+            total_pages,
+            parsed,
+            sanitized_contents,
+            embeddings,
+            policy_id=policy.id,
         )
         db.commit()
     except HTTPException:
@@ -407,6 +512,7 @@ def create_claim(
     claimant_id: Annotated[str, Form()],
     files: Annotated[list[UploadFile], File()],
     db: Annotated[Session, Depends(get_db)],
+    embedder: Annotated[Embedder | None, Depends(get_embedder)],
     garage_id: Annotated[str | None, Form()] = None,
     incident_date: Annotated[date | None, Form()] = None,
     claimed_amount: Annotated[Decimal | None, Form()] = None,
@@ -437,18 +543,46 @@ def create_claim(
 
     # Parse all files under one parse-only budget (excluding queue wait/spawn) before touching DB.
     remaining_parse_budget = PDF_PARSE_TIMEOUT_SECONDS
-    parsed_docs: list[tuple[int, ParsedDocument]] = []
+    parsed_uploads: list[tuple[str, int, ParsedDocument, list[str]]] = []
     for upload in files:
         elapsed_box: list[float] = []
         call_started = time.monotonic()
-        total_pages, parsed_doc = _parse_pdf_upload(
+        filename, total_pages, parsed_doc, sanitized_contents = _parse_pdf_upload(
             upload,
             timeout_seconds=remaining_parse_budget,
             parse_elapsed_out=elapsed_box,
         )
         spent = elapsed_box[0] if elapsed_box else max(0.0, time.monotonic() - call_started)
         remaining_parse_budget = max(0.0, remaining_parse_budget - spent)
-        parsed_docs.append((total_pages, parsed_doc))
+        parsed_uploads.append((filename, total_pages, parsed_doc, sanitized_contents))
+
+    # Check DB preconditions and release the read transaction before calling the embedding service.
+    if (
+        db.get(Claim, claim_id) is not None
+        or db.get(Policy, clean_policy) is None
+        or db.get(Claimant, clean_claimant) is None
+    ):
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Could not create claim '{claim_id}' "
+                f"(duplicate id or missing policy '{clean_policy}' / claimant '{clean_claimant}')."
+            ),
+        )
+    db.rollback()
+
+    # Embed all files before the first DB write so no DB connection is held while waiting.
+    embedded_uploads = [
+        (
+            filename,
+            total_pages,
+            parsed,
+            sanitized_contents,
+            _embed_pdf_chunks(filename, sanitized_contents, embedder),
+        )
+        for filename, total_pages, parsed, sanitized_contents in parsed_uploads
+    ]
 
     claim = Claim(
         id=claim_id,
@@ -464,8 +598,16 @@ def create_claim(
     try:
         db.flush()
         doc_summaries = [
-            _store_parsed_document(db, total_pages, parsed_doc, claim_id=claim.id)
-            for total_pages, parsed_doc in parsed_docs
+            _store_embedded_document(
+                db,
+                filename,
+                total_pages,
+                parsed,
+                sanitized_contents,
+                embeddings,
+                claim_id=claim.id,
+            )
+            for filename, total_pages, parsed, sanitized_contents, embeddings in embedded_uploads
         ]
         db.commit()
     except HTTPException:

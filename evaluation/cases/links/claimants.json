@@ -1,0 +1,134 @@
+[
+  {
+    "id": "CUST-2001",
+    "name": "Omkar Placekar",
+    "phone": "00000-98305",
+    "bank_account": "TEST-ACCT-708214"
+  },
+  {
+    "id": "CUST-2002",
+    "name": "Rekha Demokar",
+    "phone": "00000-98305",
+    "bank_account": "TEST-ACCT-890055"
+  },
+  {
+    "id": "CUST-2003",
+    "name": "Sanjay Sampleraj",
+    "phone": "00000-67195",
+    "bank_account": "TEST-ACCT-733161"
+  },
+  {
+    "id": "CUST-2004",
+    "name": "Zoya Fakerao",
+    "phone": "00000-14958",
+    "bank_account": "TEST-ACCT-778208"
+  },
+  {
+    "id": "CUST-2005",
+    "name": "Dinesh Dummett",
+    "phone": "00000-95648",
+    "bank_account": "TEST-ACCT-683006"
+  },
+  {
+    "id": "CUST-2006",
+    "name": "Gautam Trialnath",
+    "phone": "00000-53077",
+    "bank_account": "TEST-ACCT-669588"
+  },
+  {
+    "id": "CUST-2009",
+    "name": "Karan Mockdas",
+    "phone": "00000-92648",
+    "bank_account": "TEST-ACCT-690849"
+  },
+  {
+    "id": "CUST-2010",
+    "name": "Aarti Testjit",
+    "phone": "00000-69458",
+    "bank_account": "TEST-ACCT-308715"
+  },
+  {
+    "id": "CUST-2011",
+    "name": "Waseem Placeman",
+    "phone": "00000-87329",
+    "bank_account": "TEST-ACCT-524181"
+  },
+  {
+    "id": "CUST-2012",
+    "name": "Ashok Testani",
+    "phone": "00000-80848",
+    "bank_account": "TEST-ACCT-216936"
+  },
+  {
+    "id": "CUST-2013",
+    "name": "Uma Testpal",
+    "phone": "00000-29737",
+    "bank_account": "TEST-ACCT-478476"
+  },
+  {
+    "id": "CUST-2014",
+    "name": "Bharat Fakirji",
+    "phone": "00000-40574",
+    "bank_account": "TEST-ACCT-456652"
+  },
+  {
+    "id": "CUST-2015",
+    "name": "Chitra Fixpal",
+    "phone": "00000-73366",
+    "bank_account": "TEST-ACCT-217797"
+  },
+  {
+    "id": "CUST-2016",
+    "name": "Yamini Specimeni",
+    "phone": "00000-69712",
+    "bank_account": "TEST-ACCT-978765"
+  },
+  {
+    "id": "CUST-2017",
+    "name": "Juhi Dumiya",
+    "phone": "00000-99621",
+    "bank_account": "TEST-ACCT-334666"
+  },
+  {
+    "id": "CUST-2018",
+    "name": "Esha Dumsen",
+    "phone": "00000-55338",
+    "bank_account": "TEST-ACCT-736199"
+  },
+  {
+    "id": "CUST-2020",
+    "name": "Varun Sampledas",
+    "phone": "00000-15717",
+    "bank_account": "TEST-ACCT-162151"
+  },
+  {
+    "id": "CUST-2021",
+    "name": "Bindu Fixturwala",
+    "phone": "00000-46434",
+    "bank_account": "TEST-ACCT-554279"
+  },
+  {
+    "id": "CUST-2022",
+    "name": "Faisal Fakeni",
+    "phone": "00000-30613",
+    "bank_account": "TEST-ACCT-897666"
+  },
+  {
+    "id": "CUST-2023",
+    "name": "Qadir Samplekar",
+    "phone": "00000-11217",
+    "bank_account": "TEST-ACCT-150312"
+  },
+  {
+    "id": "CUST-2024",
+    "name": "Mohan Mocksen",
+    "phone": "00000-39248",
+    "bank_account": "TEST-ACCT-808698"
+  },
+  {
+    "id": "CUST-2025",
+    "name": "Lata Demopal",
+    "phone": "00000-11912",
+    "bank_account": "TEST-ACCT-753354"
+  }
+]

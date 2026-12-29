@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from reportlab.pdfgen import canvas
 
 from app.api.main import app
-from app.db.models import Document
+from app.db.models import Claimant, Document, Policy
 from app.db.session import get_db
 
 AUTH_HEADERS = {"Authorization": "Bearer test-token"}
@@ -20,11 +20,27 @@ def _make_pdf(text: str) -> bytes:
 
 
 class FakeSession:
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        *,
+        existing_claimants: set[str] | None = None,
+        existing_policies: set[str] | None = None,
+    ) -> None:
         self.added: list[object] = []
         self.committed = False
         self.rolled_back = False
         self._next_doc_id = 1
+        self.existing_claimants = (
+            {"CLMNT-1"} if existing_claimants is None else existing_claimants
+        )
+        self.existing_policies = set() if existing_policies is None else existing_policies
+
+    def get(self, model: object, pk: str) -> object | None:
+        if model is Claimant and pk in self.existing_claimants:
+            return object()
+        if model is Policy and pk in self.existing_policies:
+            return object()
+        return None
 
     def add(self, obj: object) -> None:
         self.added.append(obj)
@@ -129,7 +145,7 @@ def test_create_policy_stores_document_and_chunks():
 
 
 def test_create_claim_stores_documents_and_chunks():
-    fake_db = FakeSession()
+    fake_db = FakeSession(existing_policies={"POL-0001"})
     client = _get_client(fake_db)
     try:
         form_pdf = _make_pdf("Claim form for minor collision damage.")

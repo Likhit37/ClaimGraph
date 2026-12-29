@@ -1,0 +1,9 @@
+# Streamlit sends usage statistics to its maker unless told not to.
+[browser]
+gatherUsageStats = false
+
+# Only this computer can open the screen.
+[server]
+address = "localhost"
+# Do not ask for an email address the first time.
+showEmailPrompt = false

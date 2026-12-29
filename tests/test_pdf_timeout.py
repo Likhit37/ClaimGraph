@@ -18,7 +18,7 @@ from reportlab.lib.pdfencrypt import StandardEncryption
 from reportlab.pdfgen import canvas
 
 from app.api import main as api_main
-from app.db.models import Document
+from app.db.models import Claim, Claimant, Document, Policy
 from app.db.session import get_db
 from app.retrieval import pdf as pdf_mod
 from app.retrieval.pdf import (
@@ -116,6 +116,19 @@ class _TrackingDB:
         self.rolled_back = 0
         self.flushed = 0
         self._next_doc_id = 1
+        self.existing_claimants = {"C1"}
+        self.existing_policies = {"P-EXISTING"}
+        self.existing_claims: set[str] = set()
+
+    def get(self, model: Any, pk: str) -> Any | None:
+        self.events.append("get")
+        if model is Claimant and pk in self.existing_claimants:
+            return object()
+        if model is Policy and pk in self.existing_policies:
+            return object()
+        if model is Claim and pk in self.existing_claims:
+            return object()
+        return None
 
     def add(self, obj: Any) -> None:
         self.events.append("add")
@@ -152,7 +165,7 @@ def _policy_form(**overrides: str) -> dict[str, str]:
 
 
 def _claim_form(**overrides: str) -> dict[str, str]:
-    base = {"id": "CL1", "policy_id": "P1", "claimant_id": "C1"}
+    base = {"id": "CL1", "policy_id": "P-EXISTING", "claimant_id": "C1"}
     return {**base, **overrides}
 
 
@@ -496,19 +509,52 @@ def test_multifile_claim_behind_busy_pool_does_not_charge_wait_to_parse_budget(
     assert seen_timeouts[1] == pytest.approx(0.99, abs=1e-6)
 
 
-def test_busy_pool_with_two_good_files_returns_201_or_503_never_400(
+def _delayed_pool_worker_main(conn: Connection, guard_conn: Connection) -> None:
+    time.sleep(1.5)
+    pdf_mod._pdf_pool_worker_main(conn, guard_conn)
+
+
+def test_single_worker_pool_freed_after_wait_completes_two_file_claim_with_201(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     db = _TrackingDB()
     monkeypatch.setenv("API_BEARER_TOKEN", "test-token")
     pool = pdf_mod._PDFWorkerPool(max_workers=1, max_waiting=1)
     monkeypatch.setattr(pdf_mod, "_DEFAULT_POOL", pool)
-    monkeypatch.setattr(pdf_mod, "DEFAULT_QUEUE_WAIT_SECONDS", 0.1)
     monkeypatch.setattr(api_main, "PDF_PARSE_TIMEOUT_SECONDS", 1.0)
     pdf = ("good.pdf", _minimal_pdf_bytes("Two-file claim."), "application/pdf")
 
+    timers: list[threading.Timer] = []
+    reblocked = False
+    real_release = pool._release
+
+    def _free_slot() -> None:
+        with pool._cond:
+            pool._slots_in_use = max(0, pool._slots_in_use - 1)
+            pool._cond.notify_all()
+
+    def _release_and_hold_slot_once(worker: Any, *, healthy: bool) -> None:
+        nonlocal reblocked
+        if not reblocked and healthy and worker is not None:
+            reblocked = True
+            with pool._cond:
+                pool._idle.append(worker)
+            # Simulate another upload occupying the single worker before file 2 starts,
+            # so removing parse_elapsed_out leaves only ~0.3s (< 0.7s) for file 2.
+            timer = threading.Timer(0.7, _free_slot)
+            timer.daemon = True
+            timers.append(timer)
+            timer.start()
+            return
+        real_release(worker, healthy=healthy)
+
+    monkeypatch.setattr(pool, "_release", _release_and_hold_slot_once)
     with pool._cond:
         pool._slots_in_use = 1
+
+    first_timer = threading.Timer(0.7, _free_slot)
+    first_timer.daemon = True
+    timers.append(first_timer)
 
     def _override_db() -> Iterator[_TrackingDB]:
         yield db
@@ -516,21 +562,68 @@ def test_busy_pool_with_two_good_files_returns_201_or_503_never_400(
     api_main.app.dependency_overrides[get_db] = _override_db
     try:
         client = TestClient(api_main.app)
+        first_timer.start()
         res = client.post(
             "/claims",
             headers={"Authorization": "Bearer test-token"},
-            data=_claim_form(id="CL-BUSY2"),
+            data=_claim_form(id="CL-WAIT2"),
             files=[("files", pdf), ("files", pdf)],
         )
     finally:
+        for timer in timers:
+            timer.cancel()
         api_main.app.dependency_overrides.clear()
         with pool._cond:
             pool._slots_in_use = 0
             pool._cond.notify_all()
         pool.shutdown()
 
-    assert res.status_code in {201, 503}
-    assert res.status_code != 400
+    assert res.status_code == 201, res.text
+    assert len(res.json()["documents"]) == 2
+
+
+def test_late_starting_real_parser_succeeds_within_parse_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    real_get_context = multiprocessing.get_context
+
+    class _DelayedContextProxy:
+        def __init__(self, ctx: Any) -> None:
+            self._ctx = ctx
+
+        def Pipe(self, *args: Any, **kwargs: Any) -> Any:
+            return self._ctx.Pipe(*args, **kwargs)
+
+        def Process(self, *args: Any, **kwargs: Any) -> Any:
+            if kwargs.get("target") is pdf_mod._pdf_pool_worker_main:
+                kwargs["target"] = _delayed_pool_worker_main
+            return self._ctx.Process(*args, **kwargs)
+
+    monkeypatch.setattr(
+        pdf_mod.multiprocessing,
+        "get_context",
+        lambda method=None: _DelayedContextProxy(real_get_context(method)),
+    )
+    pdf = _minimal_pdf_bytes("Late start parser test.")
+    pool = pdf_mod._PDFWorkerPool(max_workers=1)
+    try:
+        start = time.perf_counter()
+        total_pages, parsed = pool.parse(
+            pdf,
+            "late.pdf",
+            timeout_seconds=1.0,
+            max_pages=10,
+            max_chars=1000,
+            chunk_size=800,
+            chunk_overlap=150,
+        )
+        elapsed = time.perf_counter() - start
+    finally:
+        pool.shutdown()
+
+    assert elapsed >= 1.5
+    assert total_pages == 1
+    assert "Late start parser test." in parsed.pages[0].text
 
 
 def test_queued_good_file_gets_503_not_400_and_queue_limit_enforced() -> None:
@@ -605,7 +698,7 @@ def test_queued_good_file_gets_503_not_400_and_queue_limit_enforced() -> None:
         pool.shutdown()
 
 
-def test_hundred_concurrent_claims_all_succeed_without_holding_db_during_parse(
+def test_twenty_concurrent_claims_succeed_and_hundred_burst_returns_201_or_503(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("API_BEARER_TOKEN", "test-token")

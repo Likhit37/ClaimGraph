@@ -1,8 +1,15 @@
 import httpx
 import pytest
 
+from app.db import session as db_session
 from app.retrieval.embeddings import GeminiEmbedder
-from app.retrieval.search import SearchResult, reciprocal_rank_fusion
+from app.retrieval.search import (
+    MAX_FTS_QUERY_CHARS,
+    SearchResult,
+    _sanitize_fts_query,
+    full_text_search,
+    reciprocal_rank_fusion,
+)
 
 # =============================================================================
 # Helpers
@@ -206,3 +213,47 @@ def test_embedder_rejects_wrong_embedding_dimension(monkeypatch):
     embedder = GeminiEmbedder(api_key="secret-key", model="test-embed-model")
     with pytest.raises(ValueError, match="Expected 768-dim embedding"):
         embedder.embed_query("collision")
+
+
+# =============================================================================
+# Hardening Tests (D9 FTS Query Guard & SQL Parameter Hiding)
+# =============================================================================
+
+
+def test_engine_hides_sql_parameters_in_logs():
+    assert db_session.engine.hide_parameters is True
+
+
+def test_sanitize_fts_query_bounds_and_cleans_text():
+    assert _sanitize_fts_query("Rear bumper collision") == "Rear bumper collision"
+    assert _sanitize_fts_query("a\x00b \ud800 ok") == "a b ? ok"
+    assert _sanitize_fts_query("x" * 50_000) == ""
+
+    many_words = " ".join(f"word{i}" for i in range(1_000))
+    bounded = _sanitize_fts_query(many_words)
+    assert len(bounded) <= MAX_FTS_QUERY_CHARS
+    assert bounded.startswith("word0 word1")
+
+
+def test_full_text_search_skips_empty_and_truncates_huge_query():
+    class _RecordingDB:
+        def __init__(self) -> None:
+            self.calls: list[dict] = []
+
+        def execute(self, _sql, params):
+            self.calls.append(params)
+
+            class _Empty:
+                def mappings(self):
+                    return []
+
+            return _Empty()
+
+    db = _RecordingDB()
+    assert full_text_search(db, "x" * 50_000, "POL-1") == []
+    assert db.calls == []
+
+    many_words = " ".join(f"claim{i}" for i in range(1_000))
+    assert full_text_search(db, many_words, "POL-1") == []
+    assert len(db.calls) == 1
+    assert len(db.calls[0]["query"]) <= MAX_FTS_QUERY_CHARS

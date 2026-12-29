@@ -8,9 +8,9 @@ import pytest
 from langgraph.errors import GraphBubbleUp
 from langsmith import utils
 
-from app.schemas.models import ClaimFacts, CoverageResult
+from app.schemas.models import ClaimFacts, CoverageResult, FraudReport
 from app.workflow import pipeline
-from app.workflow.pipeline import LINKS_NOT_CHECKED, build_pipeline, run_claim
+from app.workflow.pipeline import build_pipeline, run_claim
 
 CASES = json.loads(
     (Path(__file__).parents[1] / "evaluation" / "cases" / "expected.json").read_text("utf-8")
@@ -27,6 +27,7 @@ def steps(case=GOOD, **replaced):
         "coverage": lambda state: {
             "coverage": CoverageResult.model_validate(coverage) if coverage else None
         },
+        "investigate": lambda state: {"fraud": FraudReport()},
         **replaced,
     }
 
@@ -47,7 +48,7 @@ def test_each_test_claim_gets_the_expected_answer(case):
     assert decision.recommendation == case["recommendation"]
     if case["payable"] is not None:
         assert decision.payable == Decimal(str(case["payable"]))
-    assert decision.reasons[-1] == LINKS_NOT_CHECKED
+    assert decision.flags == []
 
 
 def test_the_steps_run_in_order_and_share_the_state():
@@ -73,10 +74,8 @@ def test_a_step_that_fails_sends_the_claim_to_a_person(name):
     assert f"The {name} step failed." in result["decision"].reasons
 
 
-def test_a_failed_investigation_sends_the_claim_to_a_person(monkeypatch):
-    monkeypatch.setattr(pipeline, "investigate_node", broken)
-
-    result = run()
+def test_a_failed_investigation_sends_the_claim_to_a_person():
+    result = run(investigate=broken)
 
     assert result["decision"].recommendation == "review"
     assert "The investigate step failed." in result["decision"].reasons
@@ -152,4 +151,4 @@ def test_a_langgraph_pause_is_not_treated_as_a_failure():
         raise GraphBubbleUp
 
     with pytest.raises(GraphBubbleUp):
-        pipeline._guarded("extract", pause, {})({"claim_id": "CLM-1", "problems": []})
+        pipeline._guarded("extract", pause, {}, pipeline._nowhere)({"claim_id": "CLM-1", "problems": []})
