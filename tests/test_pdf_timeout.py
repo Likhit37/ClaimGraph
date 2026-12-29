@@ -31,6 +31,10 @@ from app.retrieval.pdf import (
     parse_pdf_bytes_with_timeout,
     shutdown_pdf_pool,
 )
+from tests.spawn_helpers import (
+    _delayed_pool_worker_main,
+    _fake_parent_spawning_child,
+)
 
 
 def _minimal_pdf_bytes(text: str = "Subprocess parse test.") -> bytes:
@@ -90,22 +94,6 @@ def _slow_worker(
 ) -> None:
     time.sleep(5.0)
     conn.close()
-
-
-def _fake_parent_spawning_child(pid_conn: Connection) -> None:
-    ctx = multiprocessing.get_context("spawn")
-    conn, child_conn = ctx.Pipe(duplex=True)
-    guard_child, guard_parent = ctx.Pipe(duplex=False)
-    child = ctx.Process(
-        target=pdf_mod._pdf_pool_worker_main,
-        args=(child_conn, guard_child),
-        daemon=False,
-    )
-    child.start()
-    pid_conn.send(child.pid)
-    # Keep pipes open until this parent process is forcibly killed.
-    assert conn is not None and guard_parent is not None
-    time.sleep(30.0)
 
 
 class _TrackingDB:
@@ -507,11 +495,6 @@ def test_multifile_claim_behind_busy_pool_does_not_charge_wait_to_parse_budget(
     assert len(seen_timeouts) == 2
     # Wait time (0.6s) did not eat the second file's parse budget (only 0.01s spent).
     assert seen_timeouts[1] == pytest.approx(0.99, abs=1e-6)
-
-
-def _delayed_pool_worker_main(conn: Connection, guard_conn: Connection) -> None:
-    time.sleep(1.5)
-    pdf_mod._pdf_pool_worker_main(conn, guard_conn)
 
 
 def test_single_worker_pool_freed_after_wait_completes_two_file_claim_with_201(

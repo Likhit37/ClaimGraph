@@ -273,3 +273,15 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** merged `main` (`723a80e`) into `fix/pdf-parse-timeout` keeping every entry in `AI_USAGE.md` and `docs/journal/2026-12-26-abhinav.md`; combined PR #39's timeout/parse-only budget pool with `main`'s pre-embedding DB check and embedding pipeline in `app/api/main.py` (removing the duplicate `return` in `_parse_pdf_upload`, the duplicate parse loop in `create_claim`, and keeping `filename=filename`); accepted `main`'s two-rollback assertions in `tests/test_api_hardening.py`; updated `_stub_pdf_parsing` in `tests/test_embed_on_upload.py` to stub `parse_pdf_bytes_with_timeout`; added `get()` to `_TrackingDB`, replaced the busy-pool test with a real 1-worker 0.7 s-wait two-file claim test (`201`), added a real late-starting parser test (1.5 s delay with 1.0 s parse limit), and renamed the concurrency test in `tests/test_pdf_timeout.py`
 - **We decided:** follow `docs/reviews/2026-12-28-pr39-fourth.md` strictly, keeping the 20-at-once / 100-burst behavior and leaving the out-of-date adversarial test and post-commit session-close issue for their own PRs
 - **Mistakes and how they were caught:** Git's auto-merge left a stray `return total_pages, parsed` in `_parse_pdf_upload`, a duplicate parse loop in `create_claim`, and stale `PdfReader`/`parse_pdf_bytes` stubs in `tests/test_embed_on_upload.py` outside conflict markers; caught by Likhit's fourth review and verified by inspecting the merged code
+
+## 2026-12-29 · Likhit · Fifth review of pull request 39
+- **Tool:** Claude Code, with one review agent and one trying to refute it
+- **AI did:** on an hourly watch, reviewed the partner's merge of `main`, ran the tests, the attack tests and two real servers, and posted the next fix as a comment
+- **We decided:** Likhit had said to merge a change with no must-fix problem and otherwise post the fixes; this one was not merged
+- **Mistakes and how they were caught:** the late-starting parser test that the fourth review asked for did not say where its helper should live, so it fails on Windows. Running the suite here caught it; GitHub's checks on Linux did not
+
+## 2026-12-29 · Abhinav · PR #39 fifth-review fix (`fix/pdf-parse-timeout`)
+- **Tool:** Gemini (Antigravity)
+- **AI did:** merged `origin/main` (`481836d`) keeping every `AI_USAGE.md` entry; moved `_delayed_pool_worker_main` and `_fake_parent_spawning_child` from `tests/test_pdf_timeout.py` into `tests/spawn_helpers.py` (importing only stdlib and `app.retrieval.pdf`) so spawned Windows child processes avoid importing the full test module
+- **We decided:** follow `docs/reviews/2026-12-29-pr39-fifth.md` with no app code changes
+- **Mistakes and how they were caught:** keeping spawn target functions inside `tests/test_pdf_timeout.py` forced Windows child processes to import FastAPI, ReportLab, and the whole test file (~10 s, tripping the 10 s start-up timeout); caught by Likhit's fifth review on Windows
