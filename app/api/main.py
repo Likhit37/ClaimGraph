@@ -1,17 +1,16 @@
 import logging
 import os
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import date
 from decimal import Decimal
-from io import BytesIO
 from pathlib import PurePosixPath
 from typing import Annotated, Any
 
 import httpx
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, status
 from pydantic import BaseModel
-from pypdf import PdfReader
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -22,7 +21,17 @@ from app.api.runs import router as runs_router
 from app.db.models import Chunk, Claim, Claimant, Document, Policy
 from app.db.session import get_db
 from app.retrieval.embeddings import Embedder, GeminiEmbedder
-from app.retrieval.pdf import parse_pdf_bytes
+from app.retrieval.pdf import (
+    DEFAULT_PARSE_TIMEOUT_SECONDS,
+    ParsedDocument,
+    PDFCharLimitError,
+    PDFContentError,
+    PDFPageLimitError,
+    PDFParserUnavailableError,
+    PDFParseTimeoutError,
+    PDFPasswordProtectedError,
+    parse_pdf_bytes_with_timeout,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +67,8 @@ app.include_router(review_router)
 MAX_PDF_BYTES = 10 * 1024 * 1024
 MAX_PDF_PAGES = 100
 MAX_PDF_CHARS = 500_000
+MAX_CLAIM_FILES = 20
+PDF_PARSE_TIMEOUT_SECONDS = DEFAULT_PARSE_TIMEOUT_SECONDS
 MAX_ID_LEN = 100
 MAX_TEXT_LEN = 500
 MAX_DESC_LEN = 5_000
@@ -209,7 +220,10 @@ def _safe_filename(raw: str | None) -> str:
 
 def _parse_pdf_upload(
     upload: UploadFile,
-) -> tuple[str, int, Any, list[str]]:
+    *,
+    timeout_seconds: float | None = None,
+    parse_elapsed_out: list[float] | None = None,
+) -> tuple[str, int, ParsedDocument, list[str]]:
     pdf_bytes = upload.file.read()
     filename = _safe_filename(upload.filename)
     if len(pdf_bytes) > MAX_PDF_BYTES:
@@ -217,20 +231,47 @@ def _parse_pdf_upload(
             status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail=f"PDF '{filename}' exceeds the 10 MB limit.",
         )
-    try:
-        total_pages = len(PdfReader(BytesIO(pdf_bytes)).pages)
-        if total_pages > MAX_PDF_PAGES:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"PDF '{filename}' exceeds {MAX_PDF_PAGES} pages.",
-            )
-        parsed = parse_pdf_bytes(pdf_bytes, filename=filename)
-    except HTTPException:
-        raise
-    except Exception as exc:
+    limit = PDF_PARSE_TIMEOUT_SECONDS if timeout_seconds is None else timeout_seconds
+    if limit <= 0:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Could not parse PDF '{filename}': {exc}",
+            detail=f"PDF '{filename}' exceeded the {PDF_PARSE_TIMEOUT_SECONDS:g}s parse time limit.",
+        )
+    try:
+        total_pages, parsed = parse_pdf_bytes_with_timeout(
+            pdf_bytes,
+            filename=filename,
+            timeout_seconds=limit,
+            parse_elapsed_out=parse_elapsed_out,
+            max_pages=MAX_PDF_PAGES,
+            max_chars=MAX_PDF_CHARS,
+        )
+    except PDFParseTimeoutError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+    except (PDFPageLimitError, PDFCharLimitError, PDFPasswordProtectedError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+    except PDFParserUnavailableError as exc:
+        logger.error("PDF parser unavailable for %r: %s", filename, exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="PDF parsing is temporarily unavailable. Please try again.",
+        ) from exc
+    except PDFContentError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+    except Exception as exc:
+        logger.exception("Unexpected error parsing PDF %r", filename)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="PDF parsing is temporarily unavailable. Please try again.",
         ) from exc
 
     if not parsed.pages:
@@ -243,7 +284,6 @@ def _parse_pdf_upload(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"PDF '{filename}' exceeds {MAX_PDF_CHARS} characters.",
         )
-
     sanitized_contents = [_sanitize_text(chunk.content) for chunk in parsed.chunks]
     return filename, total_pages, parsed, sanitized_contents
 
@@ -332,7 +372,7 @@ def _store_embedded_document(
 
 
 @app.get("/health")
-def health() -> dict[str, str]:
+async def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
@@ -495,9 +535,27 @@ def create_claim(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="At least one PDF file is required.",
         )
+    if len(files) > MAX_CLAIM_FILES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"A claim may include at most {MAX_CLAIM_FILES} PDF files.",
+        )
 
-    # Parse all files first so a bad later file does not spend embedding calls on earlier ones.
-    parsed_uploads = [_parse_pdf_upload(upload) for upload in files]
+    # Parse all files under one parse-only budget (excluding queue wait/spawn) before touching DB.
+    remaining_parse_budget = PDF_PARSE_TIMEOUT_SECONDS
+    parsed_uploads: list[tuple[str, int, ParsedDocument, list[str]]] = []
+    for upload in files:
+        elapsed_box: list[float] = []
+        call_started = time.monotonic()
+        filename, total_pages, parsed_doc, sanitized_contents = _parse_pdf_upload(
+            upload,
+            timeout_seconds=remaining_parse_budget,
+            parse_elapsed_out=elapsed_box,
+        )
+        spent = elapsed_box[0] if elapsed_box else max(0.0, time.monotonic() - call_started)
+        remaining_parse_budget = max(0.0, remaining_parse_budget - spent)
+        parsed_uploads.append((filename, total_pages, parsed_doc, sanitized_contents))
+
     # Check DB preconditions and release the read transaction before calling the embedding service.
     if (
         db.get(Claim, claim_id) is not None

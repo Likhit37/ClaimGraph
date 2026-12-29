@@ -102,22 +102,27 @@ class FailingEmbedder:
 
 
 def _stub_pdf_parsing(monkeypatch: pytest.MonkeyPatch) -> None:
-    fake_reader = SimpleNamespace(pages=[object(), object()])
-    fake_parsed = SimpleNamespace(
-        filename="sample.pdf",
-        sha256="a" * 64,
-        pages=[
-            SimpleNamespace(page=1, text="Page one"),
-            SimpleNamespace(page=2, text="Page two"),
-        ],
-        chunks=[
-            SimpleNamespace(page=1, content="Chunk\x00one"),
-            SimpleNamespace(page=2, content="Chunk two"),
-        ],
-    )
-    monkeypatch.setattr(api_main, "PdfReader", lambda _bio: fake_reader)
+    def _fake_parse_with_timeout(
+        _bytes: bytes,
+        filename: str,
+        **_kwargs: object,
+    ) -> tuple[int, SimpleNamespace]:
+        fake_parsed = SimpleNamespace(
+            filename=filename,
+            sha256="a" * 64,
+            pages=[
+                SimpleNamespace(page=1, text="Page one"),
+                SimpleNamespace(page=2, text="Page two"),
+            ],
+            chunks=[
+                SimpleNamespace(page=1, content="Chunk\x00one"),
+                SimpleNamespace(page=2, content="Chunk two"),
+            ],
+        )
+        return 2, fake_parsed
+
     monkeypatch.setattr(
-        api_main, "parse_pdf_bytes", lambda _bytes, filename: fake_parsed
+        api_main, "parse_pdf_bytes_with_timeout", _fake_parse_with_timeout
     )
 
 
