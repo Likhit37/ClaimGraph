@@ -237,3 +237,9 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** read and ran the partner's last push, removed each fix to see whether a test noticed, load-tested a real server and ran the attack tests
 - **We decided:** nothing yet; approving is Likhit's decision; Likhit then asked for the points to be posted as a comment on the pull request
 - **Mistakes and how they were caught:** one reviewer called the 100-claim refusals a merge blocker; the second agent and the project's own attack test showed it is not. No time limit was set on the agents, so the review took over an hour, found out only when Likhit asked
+
+## 2026-12-29 · Likhit · Fifth review of pull request 39
+- **Tool:** Claude Code, with one review agent and one trying to refute it
+- **AI did:** on an hourly watch, reviewed the partner's merge of `main`, ran the tests, the attack tests and two real servers, and posted the next fix as a comment
+- **We decided:** Likhit had said to merge a change with no must-fix problem and otherwise post the fixes; this one was not merged
+- **Mistakes and how they were caught:** the late-starting parser test that the fourth review asked for did not say where its helper should live, so it fails on Windows. Running the suite here caught it; GitHub's checks on Linux did not
