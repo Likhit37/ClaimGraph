@@ -291,3 +291,9 @@ Each entry says what AI did, what we decided or changed, and what went wrong.
 - **AI did:** checked the partner's test fix, ran the suite on Windows, merged the pull request under Likhit's standing instruction, sent bursts of claims to the merged code and updated the documents
 - **We decided:** no review agents for a change that only moved test code
 - **Mistakes and how they were caught:** the plan was to list database `500`s under load as a known limit, from numbers measured before `main` was merged in. A burst on the merged code did not show them, so they were left out
+
+## 2026-12-29 · Likhit · Updating the connection-lost attack test
+- **Tool:** Claude Code, with one agent trying to fool the new test
+- **AI did:** rewrote the test so the database is cut during the write, and broke the upload on purpose three ways to show the test fails
+- **We decided:** change the test, not the app: the app now reads files without holding the database, which is what we asked for
+- **Mistakes and how they were caught:** the old test relied on timing, so a correct change to the app made it fail. The attack tests comparison in the pull request reviews showed it. The first rewrite used a one-page file, so saving after each chunk would have passed it; the second agent showed this

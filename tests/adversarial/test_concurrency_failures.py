@@ -99,12 +99,15 @@ class Proxy:
         target = make_url(os.environ["DATABASE_URL"])
         self.target = (target.host, target.port)
         self.mode = "forward"  # or "silent": accept, then never answer
+        self.cut_on: bytes | None = None  # cut instead of passing on data that holds this
         self.sockets: list[socket.socket] = []
         self.listener = socket.socket()
         self.listener.bind(("127.0.0.1", 0))
         self.listener.listen(100)
         self.port = self.listener.getsockname()[1]
-        self.url = target.set(port=self.port).render_as_string(hide_password=False)
+        # no encryption, so that cut_on can read what the server sends
+        url = target.set(port=self.port).update_query_dict({"sslmode": "disable"})
+        self.url = url.render_as_string(hide_password=False)
         threading.Thread(target=self._accept, daemon=True).start()
 
     def _accept(self) -> None:
@@ -124,6 +127,10 @@ class Proxy:
     def _pipe(self, source: socket.socket, sink: socket.socket) -> None:
         try:
             while data := source.recv(65536):
+                if self.cut_on and self.cut_on in data:
+                    self.cut_on = None
+                    self.cut()
+                    return
                 if self.mode == "forward":
                     sink.sendall(data)
         except OSError:
@@ -188,14 +195,17 @@ def test_server_recovers_after_the_connection_drops(start_server, token, proxy):
 
 
 def test_connection_lost_during_an_upload_stores_nothing(start_server, token, proxy, db):
+    """The connection drops with every row but the last page's chunk sent, none committed.
+
+    Files are parsed without using the database, so the cut waits for the write.
+    """
     server = start_server(DATABASE_URL=proxy.url)
     with client_for(server, token) as client:
         form = policy_form(new_claimant(client)["id"])
-        slow = pdfs.repeated_forms(levels=5, pages=3)
-        timer = threading.Timer(3, proxy.cut)
-        timer.start()
-        response = client.post("/policies", data=form, files=pdf_file(slow))
-        timer.cancel()
+        proxy.cut_on = b"SECOND-PAGE"  # two pages, so there is more than one chunk
+        content = make_pdf("A clause.", "SECOND-PAGE")
+        response = client.post("/policies", data=form, files=pdf_file(content))
+    assert proxy.cut_on is None, "the connection was never cut: page two was never written"
     assert response.status_code >= 500, response.text[:200]
     assert not db("SELECT 1 FROM policies WHERE id = :i", i=form["id"])
     assert not db("SELECT 1 FROM documents WHERE policy_id = :i", i=form["id"])
